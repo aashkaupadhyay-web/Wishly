@@ -20,7 +20,8 @@ Catalog bags (fully attributed) always outranked live listings, so live results 
 - `2d6992d` **Screenshot auto-fill:** in-browser OCR (Tesseract.js) reads the screenshot, shared text rules (`src/lib/extract.ts`) pre-fill name and attributes, user confirms. Verified on the sample screenshot in a browser.
 - `ad2d785` **Live relevance (no extra credits):** ties follow Google's order, accessories/non-bags dropped, broader color/bag-type/closure vocabulary (adds Blue/Green/Gray/Pink), shorter queries (soft style words and prefer-only closure omitted), must-have pass count hidden when no must-haves.
 - `7a01202` **Coverage + live shortcut:** each card shows "N of M preferred details confirmed · K of N match" (explains low live scores); the confirmed match rate breaks score ties; one-click "Focus on what listings usually state" sets silhouette/hardware/closure/size to Don't care when live search is on.
-- `89008ae` and this commit: `CLAUDE.md` and `docs/`.
+- `89008ae`, `3df020d`: `CLAUDE.md` and `docs/`.
+- **Natural-language preferences:** "Describe what you want" box on Discover (rule-based, no AI, no credits). Also removed "rose" (Pink) and "silver bag/tote" (Gray) from the color rules because they misfire on phrases like "rose gold hardware". Note: OneDrive can lock `.next` during local builds (EBUSY/EINVAL); delete `.next` and rebuild.
 
 ## Decisions made with the user along the way
 

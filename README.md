@@ -9,6 +9,7 @@ Save handbags from any retailer, say what matters (must-have / prefer / don't ca
 - Email/password auth, protected routes, per-user wishlists (RLS).
 - Save a product by **URL** (sample catalog URLs auto-fill; others keep the URL and you fill the form) or by **screenshot**. The text in the image is read in the browser with Tesseract.js (free, no API; the image is never uploaded) and run through the same deterministic rules as live search to pre-fill the form. You review and edit everything; the image is kept only if you opt in. It reads text, not pictures, so a bare photo pre-fills little.
 - 44-bag seeded catalog (totes, shoulder, crossbody, satchel, bucket, top-handle).
+- "Describe what you want" box: plain-language rules (no AI) turn e.g. "black leather tote, must have a zipper, don't care about size" into the preference controls, which you can still edit. Exclusions ("not leather") and size ranges aren't supported and are reported, not guessed.
 - Preference picker, hard filtering, weighted scoring, ranked top 3, deterministic explanations, side-by-side comparison, helpful / not-helpful feedback.
 - Optional live Google Shopping results through SerpAPI, quota-limited to 250/month app-wide, cached, and feeding the **same** engine.
 - Revocable read-only share links for selected wishlist items.

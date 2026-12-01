@@ -10,6 +10,7 @@
 - **Share links store only a token hash;** the URL is shown once. Public page reads through a service-role-only SQL function that returns whitelisted columns.
 - **Screenshots: OCR in the browser (Tesseract.js)** because every good vision model is a paid API. It reads text only; unknown stays unknown; the user confirms every field.
 - **Guest mode via Supabase anonymous sign-ins,** with an upgrade path in Settings. Stale guests can be purged with `supabase/maintenance/delete_stale_guests.sql`.
+- **Natural-language preferences are rules, not AI** (`src/lib/nlsearch.ts`): clause splitting, cue words (must / prefer / don't care) and the shared extractor. It only fills the visible preference controls, so the user can review and edit. Negation and size ranges are reported as unsupported rather than guessed. A free AI parser was possible but would send text to a third party and conflict with the explainable-engine rule.
 - **Passwords stay** alongside guest mode (explicit user choice).
 - **No retailer scraping.** Unknown URLs are saved as-is and the user fills in details; known sample URLs auto-fill.
 - **No CAPTCHA yet.** Anonymous sign-ins are easy to script; revisit if the SerpAPI pool drains.

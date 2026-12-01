@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ProductImage } from "@/components/ProductImage";
 import { ATTRIBUTE_LABELS, OPTIONS } from "@/lib/config";
 import { defaultPreferences, isKnown } from "@/lib/engine/match";
+import { parseRequest, type NlResult } from "@/lib/nlsearch";
 import { rowToProduct, type WishlistRow } from "@/lib/products";
 import { ATTRIBUTES, type Attribute, type PreferenceMode, type Preferences, type Recommendation } from "@/lib/types";
 
@@ -49,6 +50,23 @@ export function DiscoverClient({ items, initialId, liveAvailable }: { items: Wis
 
   const setPref = (a: Attribute, patch: Partial<Preferences[Attribute]>) =>
     setPrefs((p) => ({ ...p, [a]: { ...p[a], ...patch } }));
+
+  const [nlText, setNlText] = useState("");
+  const [nl, setNl] = useState<NlResult | null>(null);
+
+  function applyDescription(e: React.FormEvent) {
+    e.preventDefault();
+    const result = parseRequest(nlText);
+    setNl(result);
+    setPrefs((p) => {
+      const next = { ...p };
+      for (const a of ATTRIBUTES) {
+        const u = result.updates[a];
+        if (u) next[a] = u.mode === "ignore" ? { mode: "ignore", value: p[a].value } : u;
+      }
+      return next;
+    });
+  }
 
   /** One click: stop scoring on details live listings rarely state. Must-haves are never touched. */
   const focusForLive = () =>
@@ -151,6 +169,28 @@ export function DiscoverClient({ items, initialId, liveAvailable }: { items: Wis
               <strong>Must-have</strong>: confirmed matches only (unknown is excluded). <strong>Prefer</strong>: earns points. <strong>Don&apos;t care</strong>: ignored.
             </p>
           </div>
+          <form onSubmit={applyDescription} className="space-y-2 rounded-xl bg-sand/60 p-3">
+            <label htmlFor="nl" className="label">Describe what you want (optional)</label>
+            <div className="flex gap-2">
+              <input id="nl" className="input" maxLength={300} placeholder="e.g. black leather tote, must have a zipper" value={nlText} onChange={(e) => setNlText(e.target.value)} />
+              <button className="btn-ghost shrink-0 !px-3" disabled={!nlText.trim()}>Apply</button>
+            </div>
+            <p className="text-xs text-ink/50">Plain-language rules (no AI). Words like &ldquo;must&rdquo;, &ldquo;prefer&rdquo; and &ldquo;don&apos;t care about size&rdquo; set the level; the controls below show what we understood, and you can still change them.</p>
+            {nl && (
+              <div role="status" className="space-y-1 text-xs">
+                {Object.keys(nl.updates).length > 0 && (
+                  <p className="text-green-900">
+                    Understood:{" "}
+                    {ATTRIBUTES.filter((a) => nl.updates[a]).map((a) => {
+                      const u = nl.updates[a]!;
+                      return `${ATTRIBUTE_LABELS[a]} ${u.mode === "ignore" ? "(don't care)" : `${u.value} (${u.mode === "must" ? "must-have" : "prefer"})`}`;
+                    }).join(" · ")}
+                  </p>
+                )}
+                {nl.notes.map((n) => <p key={n} className="text-amber-800">{n}</p>)}
+              </div>
+            )}
+          </form>
           <ul className="space-y-3">
             {ATTRIBUTES.map((a) => {
               const p = prefs[a];

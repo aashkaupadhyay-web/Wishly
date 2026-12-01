@@ -22,8 +22,8 @@ const COLOR: Rule[] = [
   [/\b(red|burgundy|cherry)\b/i, "Red"],
   [/\b(blue|navy|denim|jeans|cobalt)\b/i, "Blue"],
   [/\b(green|olive|sage|emerald)\b/i, "Green"],
-  [/\b(gr[ae]y|charcoal|silver\s+(?:bag|tote))\b/i, "Gray"],
-  [/\b(pink|blush|rose)\b/i, "Pink"],
+  [/\b(gr[ae]y|charcoal)\b/i, "Gray"],
+  [/\b(pink|blush)\b/i, "Pink"],
 ];
 const MATERIAL: Rule[] = [
   [/\b(vegan|faux|pu)[\s-]leather\b/i, "Vegan Leather"],
