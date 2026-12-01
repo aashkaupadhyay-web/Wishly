@@ -184,6 +184,32 @@ describe("defaults and catalog", () => {
     expect(d.silhouette.mode).toBe("ignore");
   });
 
+  it("catalog is large, unique and diverse across every attribute", () => {
+    expect(CATALOG).toHaveLength(150);
+    expect(new Set(CATALOG.map((c) => c.id)).size).toBe(150);
+    expect(new Set(CATALOG.map((c) => c.name)).size).toBe(150);
+    expect(new Set(CATALOG.map((c) => c.product_url)).size).toBe(150);
+    const count = (key: "category" | "color" | "material" | "hardware" | "closure" | "size" | "silhouette" | "style", value: string) =>
+      CATALOG.filter((c) => c[key] === value).length;
+    for (const [key, values, min] of [
+      ["category", ["Tote", "Shoulder Bag", "Crossbody", "Satchel", "Bucket Bag", "Top-Handle"], 15],
+      ["color", ["Black", "Brown", "Tan", "White", "Beige", "Red", "Blue", "Green", "Gray", "Pink"], 8],
+      ["material", ["Leather", "Vegan Leather", "Suede", "Canvas", "Nylon"], 10],
+      ["hardware", ["Gold", "Silver", "Brass", "Black"], 15],
+      ["closure", ["Zipper", "Magnetic Snap", "Buckle", "Open Top", "Drawstring"], 6],
+      ["size", ["Mini", "Small", "Medium", "Large"], 10],
+      ["silhouette", ["Structured", "Slouchy", "Boxy", "Rounded", "Trapezoid"], 8],
+      ["style", ["Structured", "Slouchy", "Minimalist", "Classic", "Casual"], 8],
+    ] as const)
+      for (const v of values) expect(count(key, v), `${key}=${v}`).toBeGreaterThanOrEqual(min);
+    // A realistic share of limited listings (some unknown attributes) for exercising must-have exclusion.
+    const limited = CATALOG.filter((c) => [c.color, c.material, c.style, c.silhouette, c.hardware, c.closure, c.size].some((v) => v === null));
+    expect(limited.length).toBeGreaterThanOrEqual(6);
+    expect(limited.length).toBeLessThan(40);
+    // Internal consistency: mini names are mini, drawstring buckets have drawstrings.
+    for (const c of CATALOG.filter((c) => /\bMini\b/.test(c.name) && c.size)) expect(["Mini", "Small"]).toContain(c.size);
+  });
+
   it("catalog has enough variety and works end to end", () => {
     expect(CATALOG.length).toBeGreaterThanOrEqual(30);
     expect(new Set(CATALOG.map((c) => c.category)).size).toBeGreaterThanOrEqual(6);

@@ -79,10 +79,159 @@ const ROWS: Row[] = [
   ["Pine Unlabeled Black Bag", "Pine & Pearl", "Shoulder Bag", null, "Black", null, null, "Structured", null, null, "Medium", null, "Listing with limited details (material and closure unconfirmed)."],
 ];
 
+// ---------------------------------------------------------------------------------------------
+// Generated extension (106 bags). Deterministic: fixed PRNG seed, so the output (and seed.sql) is
+// identical on every run. The hand-written rows above keep their IDs; these continue after them.
+// Coverage is forced by cycling category and color; the PRNG fills in the rest within sane rules.
+// ---------------------------------------------------------------------------------------------
+const GENERATED_COUNT = 106;
+
+function mulberry32(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const RETAILERS = [
+  "Maison Larue", "Northfield & Co", "Alder Row", "Casa Verona", "Pine & Pearl", "Juniper Lane", "Atelier Mori",
+  "Harbor Goods", "Oakline Studio", "Rue Margaux", "Fenwick & Finch", "Saltmarsh", "Tessera", "Cedar & Stone",
+  "Marlowe Goods", "Ivy Court",
+];
+// Neutral names only: nothing that implies a color, material or bag type.
+const DESCRIPTORS = [
+  "Aria", "Bexley", "Calloway", "Dover", "Elm", "Fable", "Gable", "Hollis", "Iris", "Jasper",
+  "Kestrel", "Linden", "Marais", "Nova", "Orchard", "Palmer", "Quill", "Rowan", "Sutton", "Thorne",
+  "Union", "Vale", "Wren", "Yarrow", "Zephyr", "Avalon", "Brook", "Cove", "Drift", "Echo",
+  "Fenn", "Grove", "Haven", "Isle", "Juno", "Knoll", "Lark", "Meadow", "Nell", "Oak", "Pier",
+  "Quincy", "Ridge", "Summit", "Tidal", "Upland", "Vista", "Willow", "Alma", "Briar", "Cleo", "Dune", "Eden",
+];
+
+const COLORS = ["Black", "Brown", "Tan", "White", "Beige", "Red", "Blue", "Green", "Gray", "Pink"];
+const HARDWARE = ["Gold", "Silver", "Brass", "Black"];
+const MATERIALS: [string, number][] = [["Leather", 0.38], ["Vegan Leather", 0.16], ["Suede", 0.1], ["Canvas", 0.18], ["Nylon", 0.18]];
+const STYLE_BY_SIL: Record<string, string[]> = {
+  Structured: ["Structured", "Classic", "Minimalist"],
+  Slouchy: ["Slouchy", "Casual"],
+  Boxy: ["Minimalist", "Structured", "Classic"],
+  Rounded: ["Minimalist", "Casual", "Slouchy", "Classic"],
+  Trapezoid: ["Classic", "Structured"],
+};
+
+interface CatSpec {
+  types: [sub: string | null, word: string][];
+  closures: string[];
+  sil: string[];
+  sizes: string[];
+  shapes: string[];
+}
+const SPEC: Record<string, CatSpec> = {
+  Tote: {
+    types: [["Work tote", "Tote"], ["Everyday tote", "Tote"], ["Shopper", "Shopper"], ["Carryall", "Carryall"], [null, "Tote"], ["Weekender tote", "Weekender"]],
+    closures: ["Zipper", "Open Top", "Magnetic Snap"], sil: ["Structured", "Slouchy", "Boxy", "Trapezoid"],
+    sizes: ["Small", "Medium", "Large", "Large", "Medium"], shapes: ["Rectangular", "Square", "Trapezoid"],
+  },
+  "Shoulder Bag": {
+    types: [["Hobo", "Hobo"], ["Baguette", "Baguette"], ["Flap bag", "Shoulder Bag"], [null, "Shoulder Bag"]],
+    closures: ["Zipper", "Magnetic Snap", "Buckle"], sil: ["Structured", "Slouchy", "Rounded", "Boxy"],
+    sizes: ["Mini", "Small", "Medium", "Medium"], shapes: ["Crescent", "Rectangular", "Round"],
+  },
+  Crossbody: {
+    types: [["Camera bag", "Camera Bag"], ["Saddle bag", "Saddle Bag"], ["Envelope", "Envelope Crossbody"], [null, "Crossbody"], ["Phone crossbody", "Phone Crossbody"]],
+    closures: ["Zipper", "Magnetic Snap", "Buckle", "Drawstring"], sil: ["Boxy", "Rounded", "Slouchy", "Structured"],
+    sizes: ["Mini", "Small", "Small"], shapes: ["Rectangular", "Square", "Round", "Crescent"],
+  },
+  Satchel: {
+    types: [["Doctor bag", "Doctor Satchel"], ["Mini satchel", "Mini Satchel"], [null, "Satchel"]],
+    closures: ["Zipper", "Buckle", "Magnetic Snap"], sil: ["Structured", "Trapezoid"],
+    sizes: ["Mini", "Small", "Medium", "Large"], shapes: ["Trapezoid", "Rectangular", "Square"],
+  },
+  "Bucket Bag": {
+    types: [[null, "Bucket Bag"], ["Mini bucket", "Mini Bucket"], ["Drawstring bucket", "Drawstring Bucket"]],
+    closures: ["Drawstring", "Zipper", "Magnetic Snap"], sil: ["Rounded", "Slouchy", "Structured"],
+    sizes: ["Mini", "Small", "Medium"], shapes: ["Round", "Trapezoid"],
+  },
+  "Top-Handle": {
+    types: [[null, "Top-Handle Bag"], ["Mini", "Mini Top Handle"], ["Flap top-handle", "Flap Top Handle"], ["Work top-handle", "Work Top Handle"]],
+    closures: ["Zipper", "Magnetic Snap", "Buckle"], sil: ["Structured", "Boxy", "Trapezoid"],
+    sizes: ["Mini", "Small", "Medium"], shapes: ["Trapezoid", "Rectangular", "Square"],
+  },
+};
+const CATS = Object.keys(SPEC);
+const NULLABLE = ["color", "material", "style", "silhouette", "hardware", "closure", "size"] as const;
+
+function generateRows(count: number): Row[] {
+  const rnd = mulberry32(20261124);
+  const pick = <T,>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)];
+  const weighted = (xs: [string, number][]) => {
+    let r = rnd();
+    for (const [v, w] of xs) if ((r -= w) < 0) return v;
+    return xs[0][0];
+  };
+  const taken = new Set(ROWS.map((r) => r[0]));
+  const rows: Row[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const category = CATS[i % CATS.length];
+    const spec = SPEC[category];
+    const [subcategory, word] = pick(spec.types);
+    const color = COLORS[(i * 3 + Math.floor(i / 10)) % COLORS.length];
+    const material = weighted(MATERIALS);
+    const silhouette = pick(spec.sil);
+    let styles = STYLE_BY_SIL[silhouette] ?? ["Classic"];
+    if (material === "Nylon" || material === "Canvas") {
+      const casual = styles.filter((s) => ["Casual", "Minimalist", "Slouchy"].includes(s));
+      styles = casual.length ? casual : ["Casual"];
+    }
+    const style = pick(styles);
+    let closure = pick(spec.closures);
+    if (word.includes("Drawstring")) closure = "Drawstring";
+    let size = pick(spec.sizes);
+    if (/Mini|Phone/.test(word)) size = "Mini";
+    if (word === "Weekender") size = "Large";
+    const hardware = pick(HARDWARE);
+    const shape = pick(spec.shapes);
+
+    const retailer = RETAILERS[i % RETAILERS.length];
+    let name = `${retailer.split(/[ &]/)[0]} ${DESCRIPTORS[i % DESCRIPTORS.length]} ${word}`;
+    for (let n = 2; taken.has(name); n++) name = `${retailer.split(/[ &]/)[0]} ${DESCRIPTORS[i % DESCRIPTORS.length]} ${word} ${n}`;
+    taken.add(name);
+
+    const vals: Record<(typeof NULLABLE)[number], string | null> = { color, material, style, silhouette, hardware, closure, size };
+    // About 1 in 12 bags is a "limited listing": some attributes are unconfirmed (null).
+    const hidden: string[] = [];
+    if (rnd() < 0.085) {
+      const k = 1 + Math.floor(rnd() * 3);
+      for (let j = 0; j < k; j++) {
+        const a = pick([...NULLABLE]);
+        if (vals[a] !== null) {
+          vals[a] = null;
+          hidden.push(a);
+        }
+      }
+    }
+
+    const desc = hidden.length
+      ? `Listing with limited details (${hidden.join(", ")} unconfirmed).`
+      : `${material} ${(subcategory ?? word).toLowerCase()} in ${color.toLowerCase()} with ${hardware.toLowerCase()}-tone hardware and a ${closure.toLowerCase()} closure.`;
+
+    rows.push([
+      name, retailer, category, subcategory, vals.color, vals.material, vals.style, vals.silhouette,
+      vals.hardware, vals.closure, vals.size, shape, desc,
+    ]);
+  }
+  return rows;
+}
+
+const ALL_ROWS: Row[] = [...ROWS, ...generateRows(GENERATED_COUNT)];
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 const uuid = (i: number) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`;
 
-export const CATALOG: Product[] = ROWS.map((r, i) => ({
+export const CATALOG: Product[] = ALL_ROWS.map((r, i) => ({
   id: uuid(i),
   source: "catalog" as const,
   name: r[0],

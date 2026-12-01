@@ -49,7 +49,7 @@ src/lib/config.ts          weights, option lists, equivalences, SerpAPI constant
 src/lib/extract.ts         deterministic text -> attributes (live search AND screenshot OCR)
 src/lib/serpapi/           query builder, normalizer, quota+cache search client, Supabase runtime deps
 src/lib/validation.ts      zod schemas + URL safety
-src/data/catalog.ts        44 sample bags (source of supabase/seed.sql)
+src/data/catalog.ts        150 sample bags: 44 hand-written + 106 deterministically generated (source of supabase/seed.sql)
 supabase/migrations/       schema, RLS, SQL functions (run in order)
 supabase/maintenance/      optional SQL housekeeping (stale guests)
 tests/                     vitest suites

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Runs the REAL migrations + seed in an in-process Postgres (PGlite) with Supabase-style roles
  * (anon / authenticated / service_role) and an auth.uid() shim, then checks RLS isolation,
  * the atomic quota function, and the shared-wishlist access path.
@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
+import { CATALOG } from "@/data/catalog";
 
 const sql = (f: string) => readFileSync(path.resolve(__dirname, "../supabase", f), "utf8");
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -57,9 +58,9 @@ beforeAll(async () => {
 
 describe("schema, seed, profiles", () => {
   it("seeds the catalog reproducibly (idempotent)", async () => {
-    expect((await q("select count(*)::int c from catalog_products"))[0].c).toBe(44);
+    expect((await q("select count(*)::int c from catalog_products"))[0].c).toBe(CATALOG.length);
     await db.exec(sql("seed.sql"));
-    expect((await q("select count(*)::int c from catalog_products"))[0].c).toBe(44);
+    expect((await q("select count(*)::int c from catalog_products"))[0].c).toBe(CATALOG.length);
   });
   it("creates a profile on sign-up", async () => {
     expect((await q("select display_name from profiles where id = $1", [A]))[0].display_name).toBe("a");
@@ -110,7 +111,7 @@ describe("RLS: user isolation", () => {
 
   it("makes the catalog read-only for users", async () => {
     await as("authenticated", A, async () => {
-      expect((await q("select count(*)::int c from catalog_products"))[0].c).toBe(44);
+      expect((await q("select count(*)::int c from catalog_products"))[0].c).toBe(CATALOG.length);
       expect(await fails("insert into catalog_products (name) values ('x')")).toMatch(/row-level security/);
       expect(await q("update catalog_products set name = 'x' returning id")).toHaveLength(0);
       expect(await q("delete from catalog_products returning id")).toHaveLength(0);
