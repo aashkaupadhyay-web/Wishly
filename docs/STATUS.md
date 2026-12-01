@@ -14,6 +14,8 @@ _Last updated: 2026-11-24._
 
 ## Not verified / known limitations
 
+- **AI parsing has never been run against the real Gemini API** (no key was available in development). It is covered by mocked tests only. The default model name (`gemini-3.5-flash-lite`) and free-tier availability come from Google's docs, which were inconsistent; if it fails the UI shows the reason and uses the rules. Gemini request shape: `generateContent` with JSON mime type, key in `x-goog-api-key`.
+
 - OCR on arbitrary user screenshots (quality varies; text only, not images; retailer is not guessed).
 - Live results confirm few attributes, so similarity scores are low by design; coverage shows why.
 - Google may return results that ignore soft query words (e.g. leather bags for a nylon search).

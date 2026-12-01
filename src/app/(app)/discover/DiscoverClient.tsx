@@ -29,7 +29,7 @@ const MODES: { mode: PreferenceMode; label: string }[] = [
   { mode: "ignore", label: "Don't care" },
 ];
 
-export function DiscoverClient({ items, initialId, liveAvailable }: { items: WishlistRow[]; initialId: string; liveAvailable: boolean }) {
+export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { items: WishlistRow[]; initialId: string; liveAvailable: boolean; aiParse: boolean }) {
   const [itemId, setItemId] = useState(initialId);
   const row = items.find((i) => i.id === itemId)!;
   const original = useMemo(() => rowToProduct(row), [row]);
@@ -52,11 +52,25 @@ export function DiscoverClient({ items, initialId, liveAvailable }: { items: Wis
     setPrefs((p) => ({ ...p, [a]: { ...p[a], ...patch } }));
 
   const [nlText, setNlText] = useState("");
-  const [nl, setNl] = useState<NlResult | null>(null);
+  const [nl, setNl] = useState<(NlResult & { source?: "ai" | "rules"; fallback?: string | null }) | null>(null);
+  const [nlBusy, setNlBusy] = useState(false);
 
-  function applyDescription(e: React.FormEvent) {
+  async function applyDescription(e: React.FormEvent) {
     e.preventDefault();
-    const result = parseRequest(nlText);
+    setNlBusy(true);
+    let result: NlResult & { source?: "ai" | "rules"; fallback?: string | null };
+    try {
+      const res = await fetch("/api/parse-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: nlText }),
+      });
+      if (!res.ok) throw new Error("request failed");
+      result = await res.json();
+    } catch {
+      result = { ...parseRequest(nlText), source: "rules", fallback: null }; // offline / server error: built-in rules
+    }
+    setNlBusy(false);
     setNl(result);
     setPrefs((p) => {
       const next = { ...p };
@@ -173,11 +187,18 @@ export function DiscoverClient({ items, initialId, liveAvailable }: { items: Wis
             <label htmlFor="nl" className="label">Describe what you want (optional)</label>
             <div className="flex gap-2">
               <input id="nl" className="input" maxLength={300} placeholder="e.g. black leather tote, must have a zipper" value={nlText} onChange={(e) => setNlText(e.target.value)} />
-              <button className="btn-ghost shrink-0 !px-3" disabled={!nlText.trim()}>Apply</button>
+              <button className="btn-ghost shrink-0 !px-3" disabled={!nlText.trim() || nlBusy}>{nlBusy ? "…" : "Apply"}</button>
             </div>
-            <p className="text-xs text-ink/50">Plain-language rules (no AI). Words like &ldquo;must&rdquo;, &ldquo;prefer&rdquo; and &ldquo;don&apos;t care about size&rdquo; set the level; the controls below show what we understood, and you can still change them.</p>
+            <p className="text-xs text-ink/50">
+              {aiParse
+                ? "Interpreted by AI (Google Gemini, free tier): the text you type here is sent to Google. Nothing else is sent. "
+                : "Interpreted with built-in rules (no AI). "}
+              Words like &ldquo;must&rdquo;, &ldquo;prefer&rdquo; and &ldquo;don&apos;t care about size&rdquo; set the level; the controls below show what we understood, and you can still change them.
+            </p>
             {nl && (
               <div role="status" className="space-y-1 text-xs">
+                <p className="text-ink/50">{nl.source === "ai" ? "Interpreted by AI." : "Interpreted with built-in rules."}</p>
+                {nl.fallback && <p className="text-amber-800">{nl.fallback}</p>}
                 {Object.keys(nl.updates).length > 0 && (
                   <p className="text-green-900">
                     Understood:{" "}

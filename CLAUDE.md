@@ -14,6 +14,7 @@ Docs, read before changing behaviour:
 ## Hard rules (from the original product brief; don't break these)
 
 - **$0 budget.** No paid AI/APIs, no paid plans. Only free tiers (Supabase, Vercel Hobby, SerpAPI free = 250 searches/month).
+- **AI is allowed in exactly one place:** the optional free-tier Google Gemini call that turns the "Describe what you want" text into preference settings (`src/lib/ai/`, `/api/parse-request`). It must stay optional (`ENABLE_AI_PARSE` + `GEMINI_API_KEY`), send only the typed text, have its output validated against whitelists (never trusted), and fall back to the rule parser (`src/lib/nlsearch.ts`) on any failure. **AI must never rank, score, explain, or judge products.**
 - **SerpAPI is optional and capped at 250 searches/month for the whole app** (not per user). The cap is enforced atomically in SQL (`reserve_serpapi_search`) and hard-coded at 250. Reserve a credit *before* calling, count failures, never retry, check cache *before* reserving. The app must work with no key / `ENABLE_SERPAPI=false`.
 - **One recommendation engine** (`src/lib/engine/match.ts`) for both catalog and live results. Never fork it.
 - **Never treat unknown as a match.** Unknown / "Other" earn no points and fail must-haves. Don't infer attributes the text doesn't state.

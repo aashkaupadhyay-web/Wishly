@@ -46,6 +46,14 @@ Never paste real keys into chat, issues, commits or screenshots. `.env.local` is
 4. Turn live search off for everyone with `ENABLE_SERPAPI=false` and a redeploy.
 5. The 250 pool is shared by all users including guests. Each *new* query costs 1 credit; repeats are cached 14 days. Clear the cache with `delete from serpapi_cache;`.
 
+## 4b. AI parsing for "Describe what you want" (optional, Gemini free tier)
+
+1. Create a free API key in Google AI Studio (no card). Keep it secret; never paste it in chat.
+2. In Vercel add `GEMINI_API_KEY` (Sensitive) and `ENABLE_AI_PARSE=true`, then redeploy. Optionally set `GEMINI_MODEL` (default `gemini-3.5-flash-lite`). Google renames and retires models and free-tier availability varies, so if you see "AI unavailable (AI HTTP 404/403/429)" under the box, check the model list and your quota in AI Studio and change `GEMINI_MODEL`.
+3. When off or failing, the box silently uses the built-in rule parser and says which one it used.
+4. Privacy: only the typed text goes to Google. Per Google's terms, content sent through unpaid/free-tier Gemini API usage may be used to improve their products, so don't type anything sensitive. Screenshots, wishlists and account data are never sent.
+5. Free tier limits are per Google project and can change; the route also throttles to 12 requests/minute per user per server instance.
+
 ## 5. GitHub
 
 Repo: https://github.com/aashkaupadhyay-web/Wishly (public, MIT). Add contributors under the **repository's** Settings, Collaborators, Add people (not account settings). Commit identity is a placeholder noreply address; set your own with `git config user.name/email` (a GitHub no-reply address keeps your real email private).
