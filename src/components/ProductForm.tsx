@@ -114,7 +114,7 @@ export function ProductForm({
 
       <fieldset className="rounded-2xl border border-ink/10 p-4">
         <legend className="px-2 text-sm font-semibold">Attributes</legend>
-        <p className="mb-3 text-xs text-ink/60">Leave anything you aren&apos;t sure about as <strong>Unknown</strong>. We never assume a value.</p>
+        <p className="mb-3 text-xs text-ink/75">Leave anything you aren&apos;t sure about as <strong>Unknown</strong>. We never assume a value.</p>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           {SELECTS.map((k) => (
             <AttrSelect key={k} id={k} label={labelFor(k)} value={v[k]} onChange={set(k)} />

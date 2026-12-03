@@ -34,7 +34,7 @@ export default async function SharedPage({ params }: { params: Promise<{ token: 
     return (
       <main className="mx-auto max-w-lg px-6 py-24 text-center">
         <p className="font-display text-3xl">This link isn&apos;t available</p>
-        <p className="mt-3 text-ink/60">It may have been revoked by its owner, or the address is incorrect.</p>
+        <p className="mt-3 text-ink/75">It may have been revoked by its owner, or the address is incorrect.</p>
       </main>
     );
   }
@@ -44,7 +44,7 @@ export default async function SharedPage({ params }: { params: Promise<{ token: 
       <header className="mb-8">
         <p className="font-display text-2xl">Wishly</p>
         <h1 className="mt-4 font-display text-3xl">A shared wishlist</h1>
-        <p className="text-ink/60">{items.length} item{items.length === 1 ? "" : "s"}, view only.</p>
+        <p className="text-ink/75">{items.length} item{items.length === 1 ? "" : "s"}, view only.</p>
       </header>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((i, idx) => (
@@ -54,7 +54,7 @@ export default async function SharedPage({ params }: { params: Promise<{ token: 
             </div>
             <div className="flex flex-1 flex-col gap-2 p-4">
               <h2 className="font-medium leading-snug">{i.product_name}</h2>
-              <p className="text-sm text-ink/60">{[i.retailer, i.category].filter(Boolean).join(" · ")}</p>
+              <p className="text-sm text-ink/75">{[i.retailer, i.category].filter(Boolean).join(" · ")}</p>
               <AttrChips product={{ color: i.color, material: i.material, style: i.style, hardware: i.hardware, closure: i.closure, size: i.size }} max={6} />
               {i.product_url && (
                 <a href={i.product_url} target="_blank" rel="noopener noreferrer nofollow" className="mt-auto pt-2 text-sm font-medium text-clay-600 hover:underline">View original ↗</a>

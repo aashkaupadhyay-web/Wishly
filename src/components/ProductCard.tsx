@@ -28,13 +28,13 @@ export function ProductCard({
           <h3 className="font-medium leading-snug">
             <Link href={`/wishlist/${row.id}`} className="hover:underline">{p.name}</Link>
           </h3>
-          <p className="text-sm text-ink/60">{[p.retailer, p.category].filter(Boolean).join(" · ") || "No retailer yet"}</p>
+          <p className="text-sm text-ink/75">{[p.retailer, p.category].filter(Boolean).join(" · ") || "No retailer yet"}</p>
         </div>
         <AttrChips product={p} />
         <div className="mt-auto flex items-center justify-between pt-2 text-sm">
           <Link href={`/discover?item=${row.id}`} className="font-medium text-clay-600 hover:underline">Find similar</Link>
           {p.product_url && (
-            <a href={p.product_url} target="_blank" rel="noopener noreferrer nofollow" className="text-ink/60 hover:underline">
+            <a href={p.product_url} target="_blank" rel="noopener noreferrer nofollow" className="text-ink/75 hover:underline">
               View original ↗
             </a>
           )}

@@ -31,11 +31,11 @@ export default async function SettingsPage() {
         <h2 className="font-display text-xl">Account</h2>
         {isGuest ? (
           <>
-            <p className="text-sm text-ink/70">You&apos;re using Wishly as a <strong>guest</strong>. Signing out or clearing this browser&apos;s data loses your wishlist.</p>
+            <p className="text-sm text-ink/80">You&apos;re using Wishly as a <strong>guest</strong>. Signing out or clearing this browser&apos;s data loses your wishlist.</p>
             <UpgradeForm />
           </>
         ) : (
-          <p className="text-sm text-ink/70">Signed in as <strong>{user?.email}</strong></p>
+          <p className="text-sm text-ink/80">Signed in as <strong>{user?.email}</strong></p>
         )}
         <div className="pt-1"><SignOutButton isGuest={isGuest} /></div>
       </section>
@@ -43,16 +43,16 @@ export default async function SettingsPage() {
       <section className="card space-y-3 p-5" aria-labelledby="live-h">
         <h2 id="live-h" className="font-display text-xl">Live product search (developer info)</h2>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-ink/60">Status</dt><dd>{status}</dd>
-          <dt className="text-ink/60">Monthly limit</dt><dd>{usage?.limit ?? 250} searches (whole app, not per user)</dd>
-          <dt className="text-ink/60">Used this month</dt><dd>{usage?.used ?? "n/a"}</dd>
-          <dt className="text-ink/60">Remaining</dt><dd className="font-semibold">{usage?.remaining ?? "n/a"}</dd>
-          <dt className="text-ink/60">Resets</dt><dd>1st of each month, 00:00 UTC</dd>
+          <dt className="text-ink/75">Status</dt><dd>{status}</dd>
+          <dt className="text-ink/75">Monthly limit</dt><dd>{usage?.limit ?? 250} searches (whole app, not per user)</dd>
+          <dt className="text-ink/75">Used this month</dt><dd>{usage?.used ?? "n/a"}</dd>
+          <dt className="text-ink/75">Remaining</dt><dd className="font-semibold">{usage?.remaining ?? "n/a"}</dd>
+          <dt className="text-ink/75">Resets</dt><dd>1st of each month, 00:00 UTC</dd>
         </dl>
         {usage?.remaining === 0 && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">The monthly allowance is used up. Recommendations continue from the built-in catalog.</p>
         )}
-        <p className="text-xs text-ink/50">The catalog always works. Set ENABLE_SERPAPI=false to turn live search off.</p>
+        <p className="text-xs text-ink/65">The catalog always works. Set ENABLE_SERPAPI=false to turn live search off.</p>
       </section>
     </div>
   );

@@ -6,7 +6,7 @@ export function AttrChips({ product, max = 5 }: { product: Partial<Product>; max
   const items = [product.color, product.material, product.style, product.hardware && `${product.hardware} hardware`, product.closure, product.size]
     .filter((v): v is string => typeof v === "string" && isKnown(v.replace(/ hardware$/, "")))
     .slice(0, max);
-  if (!items.length) return <p className="text-xs text-ink/40">No attributes confirmed yet</p>;
+  if (!items.length) return <p className="text-xs text-ink/55">No attributes confirmed yet</p>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((i) => (

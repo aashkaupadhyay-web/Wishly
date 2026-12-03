@@ -74,17 +74,17 @@ export function LoginForm() {
       <div>
         <label className="label" htmlFor="password">Password</label>
         <input id="password" type="password" required minLength={8} autoComplete={mode === "signin" ? "current-password" : "new-password"} className="input" value={password} onChange={(e) => setPassword(e.target.value)} />
-        {mode === "signup" && <p className="mt-1 text-xs text-ink/50">At least 8 characters.</p>}
+        {mode === "signup" && <p className="mt-1 text-xs text-ink/65">At least 8 characters.</p>}
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {info && <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{info}</p>}
       <button className="btn-primary w-full" disabled={busy}>
         {busy ? "One moment…" : mode === "signin" ? "Sign in" : "Create account"}
       </button>
-      <div className="flex items-center gap-3 text-xs text-ink/40"><span className="h-px flex-1 bg-ink/10" />or<span className="h-px flex-1 bg-ink/10" /></div>
+      <div className="flex items-center gap-3 text-xs text-ink/55"><span className="h-px flex-1 bg-ink/10" />or<span className="h-px flex-1 bg-ink/10" /></div>
       <button type="button" className="btn-ghost w-full" disabled={busy} onClick={continueAsGuest}>Continue as guest</button>
-      <p className="text-center text-xs text-ink/50">Guests can save and discover right away. Their wishlist stays in this browser unless they create an account later.</p>
-      <button type="button" className="w-full text-center text-sm text-ink/60 underline" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(null); setInfo(null); }}>
+      <p className="text-center text-xs text-ink/65">Guests can save and discover right away. Their wishlist stays in this browser unless they create an account later.</p>
+      <button type="button" className="w-full text-center text-sm text-ink/75 underline" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(null); setInfo(null); }}>
         {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
       </button>
     </form>

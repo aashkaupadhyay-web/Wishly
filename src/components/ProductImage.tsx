@@ -2,6 +2,7 @@ import type { Product } from "@/lib/types";
 
 const COLORS: Record<string, string> = {
   black: "#2a2623", brown: "#6b4226", tan: "#c49a6c", white: "#f6f3ec", beige: "#d9c7a7", red: "#a8231f",
+  blue: "#3b5b8c", green: "#4a6b4d", gray: "#8a8d91", pink: "#e8a3b8",
 };
 const HARDWARE: Record<string, string> = { gold: "#c9a227", silver: "#b8bcc2", brass: "#b5893a", black: "#111" };
 

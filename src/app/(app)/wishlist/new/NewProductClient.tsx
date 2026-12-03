@@ -140,13 +140,13 @@ export function NewProductClient({ known }: { known: Known[] }) {
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="font-display text-3xl">Save a product</h1>
-        <p className="text-ink/60">Add it from a link or a screenshot, then confirm the details.</p>
+        <p className="text-ink/75">Add it from a link or a screenshot, then confirm the details.</p>
       </div>
 
       <div role="tablist" className="inline-flex rounded-full bg-sand p-1">
         {(["url", "screenshot"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium ${tab === t ? "bg-white shadow-sm" : "text-ink/60"}`}>
+            className={`rounded-full px-4 py-1.5 text-sm font-medium ${tab === t ? "bg-white shadow-sm" : "text-ink/75"}`}>
             {t === "url" ? "Paste a link" : "Upload a screenshot"}
           </button>
         ))}
@@ -162,11 +162,11 @@ export function NewProductClient({ known }: { known: Known[] }) {
             </div>
             {urlError && <p role="alert" className="text-sm text-red-700">{urlError}</p>}
           </form>
-          <p className="text-xs text-ink/60">
+          <p className="text-xs text-ink/75">
             We don&apos;t scrape retailer pages. Sample catalog links are recognised automatically; for any other link we keep the URL and you fill in the details.
           </p>
           <div className="flex flex-wrap gap-2 text-xs">
-            <span className="text-ink/50">Try a sample:</span>
+            <span className="text-ink/65">Try a sample:</span>
             {known.slice(0, 3).map((k) => (
               <button key={k.id} type="button" className="chip hover:bg-clay-500/20" onClick={() => { setUrl(k.product_url ?? ""); setUrlStage(null); }}>{k.name}</button>
             ))}
@@ -200,7 +200,7 @@ export function NewProductClient({ known }: { known: Known[] }) {
             </label>
             <button type="button" className="btn-ghost" onClick={() => analyse("/sample-screenshot.svg")}>Use the sample screenshot</button>
           </div>
-          <p className="text-xs text-ink/60">
+          <p className="text-xs text-ink/75">
             We read the text in your screenshot <strong>in your browser</strong> to pre-fill the form. The image is never uploaded. You review and edit everything before saving.
           </p>
           {shot && (
@@ -209,7 +209,7 @@ export function NewProductClient({ known }: { known: Known[] }) {
                 <img src={shot.src} alt="Your screenshot" className="w-full rounded-xl border border-ink/10" />
                 <label className="flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-1 accent-clay-600" checked={retain} onChange={(e) => setRetain(e.target.checked)} />
-                  <span>Keep this image with the saved product <span className="block text-xs text-ink/50">Off by default. If unchecked, the screenshot is discarded.</span></span>
+                  <span>Keep this image with the saved product <span className="block text-xs text-ink/65">Off by default. If unchecked, the screenshot is discarded.</span></span>
                 </label>
               </div>
               {shot.phase === "reading" ? (
@@ -218,7 +218,7 @@ export function NewProductClient({ known }: { known: Known[] }) {
                   <div className="h-2 overflow-hidden rounded-full bg-sand">
                     <div className="h-full rounded-full bg-clay-500 transition-all" style={{ width: `${Math.max(5, shot.progress)}%` }} />
                   </div>
-                  <p className="text-xs text-ink/60">The first scan downloads a small text-reading engine, so it can take a little longer.</p>
+                  <p className="text-xs text-ink/75">The first scan downloads a small text-reading engine, so it can take a little longer.</p>
                   <button type="button" className="btn-ghost" onClick={skip}>Skip and fill in manually</button>
                 </div>
               ) : (

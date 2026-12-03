@@ -28,16 +28,16 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="space-y-8">
-      <Link href="/wishlist" className="text-sm text-ink/60 hover:underline">← My Wishlist</Link>
+      <Link href="/wishlist" className="text-sm text-ink/75 hover:underline">← My Wishlist</Link>
       <section className="card grid gap-6 overflow-hidden md:grid-cols-[320px_1fr]">
         <div className="aspect-[5/4] md:aspect-auto"><ProductImage product={p} /></div>
         <div className="space-y-4 p-6">
           <div>
             <h1 className="font-display text-3xl">{p.name}</h1>
-            <p className="text-ink/60">{[p.retailer, p.category, p.subcategory].filter(Boolean).join(" · ")}</p>
+            <p className="text-ink/75">{[p.retailer, p.category, p.subcategory].filter(Boolean).join(" · ")}</p>
           </div>
           <AttrChips product={p} max={8} />
-          {p.description && <p className="text-sm text-ink/70">{p.description}</p>}
+          {p.description && <p className="text-sm text-ink/80">{p.description}</p>}
           <div className="flex flex-wrap gap-3 pt-2">
             <Link href={`/discover?item=${row.id}`} className="btn-primary">Find similar</Link>
             {p.product_url && (

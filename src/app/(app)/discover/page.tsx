@@ -18,7 +18,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
     return (
       <div className="card mx-auto flex max-w-xl flex-col items-center gap-3 px-6 py-16 text-center">
         <h1 className="font-display text-3xl">Start with a bag you love</h1>
-        <p className="text-ink/60">Save a product first. Then we&apos;ll find similar ones based on what matters to you.</p>
+        <p className="text-ink/75">Save a product first. Then we&apos;ll find similar ones based on what matters to you.</p>
         <Link href="/wishlist/new" className="btn-primary">Save a product</Link>
       </div>
     );

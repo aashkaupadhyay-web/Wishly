@@ -15,7 +15,7 @@ export default async function WishlistPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl">My Wishlist</h1>
-          <p className="text-ink/60">Everything you love, from every retailer, in one place.</p>
+          <p className="text-ink/75">Everything you love, from every retailer, in one place.</p>
         </div>
         <Link href="/wishlist/new" className="btn-primary">+ Save a product</Link>
       </div>
@@ -23,7 +23,7 @@ export default async function WishlistPage() {
       {rows.length === 0 && !error ? (
         <div className="card flex flex-col items-center gap-3 px-6 py-16 text-center">
           <p className="font-display text-2xl">Your wishlist is empty</p>
-          <p className="max-w-md text-ink/60">Paste a product link or upload a screenshot of a handbag you like. Then we&apos;ll find similar ones.</p>
+          <p className="max-w-md text-ink/75">Paste a product link or upload a screenshot of a handbag you like. Then we&apos;ll find similar ones.</p>
           <Link href="/wishlist/new" className="btn-primary">Save your first product</Link>
         </div>
       ) : (

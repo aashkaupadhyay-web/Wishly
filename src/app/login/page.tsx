@@ -9,7 +9,7 @@ export default function LoginPage() {
         <h1 className="mt-6 font-display text-3xl leading-tight md:text-4xl">
           Found a bag you love? Find the ones like it.
         </h1>
-        <p className="mt-4 text-ink/70">
+        <p className="mt-4 text-ink/80">
           Save handbags from any retailer, tell us what&apos;s non-negotiable, and see the closest alternatives,
           with a plain-English reason for every pick.
         </p>

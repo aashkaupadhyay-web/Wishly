@@ -31,7 +31,7 @@ export function Nav({ isGuest = false }: { isGuest?: boolean }) {
             const active = pathname === l.href || pathname.startsWith(`${l.href}/`);
             return (
               <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition ${active ? "bg-ink text-cream" : "text-ink/70 hover:bg-sand"}`}>
+                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition ${active ? "bg-ink text-cream" : "text-ink/80 hover:bg-sand"}`}>
                 {l.label}
               </Link>
             );

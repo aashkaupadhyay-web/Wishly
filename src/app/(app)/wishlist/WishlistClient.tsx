@@ -47,7 +47,7 @@ export function WishlistClient({ rows }: { rows: WishlistRow[] }) {
               {busy ? "Creating…" : `Create read-only link (${selected.size})`}
             </button>
             <button className="btn-ghost" onClick={() => { setSelecting(false); setSelected(new Set()); }}>Cancel</button>
-            <span className="text-sm text-ink/60">Only the items you tick will be visible.</span>
+            <span className="text-sm text-ink/75">Only the items you tick will be visible.</span>
           </>
         )}
       </div>

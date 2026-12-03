@@ -160,7 +160,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
     <div className="space-y-8">
       <div>
         <h1 className="font-display text-3xl">Discover alternatives</h1>
-        <p className="text-ink/60">Pick a saved product, tell us what matters, and we&apos;ll find the closest matches.</p>
+        <p className="text-ink/75">Pick a saved product, tell us what matters, and we&apos;ll find the closest matches.</p>
       </div>
 
       {/* 1. Pick the product */}
@@ -179,7 +179,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
         <section className="card h-fit space-y-4 p-5" aria-labelledby="prefs-h">
           <div>
             <h2 id="prefs-h" className="font-display text-xl">What matters to you?</h2>
-            <p className="text-xs text-ink/60">
+            <p className="text-xs text-ink/75">
               <strong>Must-have</strong>: confirmed matches only (unknown is excluded). <strong>Prefer</strong>: earns points. <strong>Don&apos;t care</strong>: ignored.
             </p>
           </div>
@@ -189,7 +189,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
               <input id="nl" className="input" maxLength={300} placeholder="e.g. black leather tote, must have a zipper" value={nlText} onChange={(e) => setNlText(e.target.value)} />
               <button className="btn-ghost shrink-0 !px-3" disabled={!nlText.trim() || nlBusy}>{nlBusy ? "…" : "Apply"}</button>
             </div>
-            <p className="text-xs text-ink/50">
+            <p className="text-xs text-ink/65">
               {aiParse
                 ? "Interpreted by AI (Google Gemini, free tier): the text you type here is sent to Google. Nothing else is sent. "
                 : "Interpreted with built-in rules (no AI). "}
@@ -197,7 +197,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
             </p>
             {nl && (
               <div role="status" className="space-y-1 text-xs">
-                <p className="text-ink/50">{nl.source === "ai" ? "Interpreted by AI." : "Interpreted with built-in rules."}</p>
+                <p className="text-ink/65">{nl.source === "ai" ? "Interpreted by AI." : "Interpreted with built-in rules."}</p>
                 {nl.fallback && <p className="text-amber-800">{nl.fallback}</p>}
                 {Object.keys(nl.updates).length > 0 && (
                   <p className="text-green-900">
@@ -229,7 +229,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
                     {MODES.map((m) => (
                       <button key={m.mode} role="radio" aria-checked={p.mode === m.mode} type="button"
                         onClick={() => setPref(a, { mode: m.mode })}
-                        className={`rounded-full px-2 py-1 text-xs font-medium transition ${p.mode === m.mode ? (m.mode === "must" ? "bg-clay-600 text-white" : m.mode === "prefer" ? "bg-ink text-cream" : "bg-white shadow-sm") : "text-ink/60 hover:text-ink"}`}>
+                        className={`rounded-full px-2 py-1 text-xs font-medium transition ${p.mode === m.mode ? (m.mode === "must" ? "bg-clay-600 text-white" : m.mode === "prefer" ? "bg-ink text-cream" : "bg-white shadow-sm") : "text-ink/75 hover:text-ink"}`}>
                         {m.label}
                       </button>
                     ))}
@@ -247,13 +247,13 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
               <input type="checkbox" className="mt-1 accent-clay-600" disabled={!liveAvailable} checked={includeLive && liveAvailable} onChange={(e) => setIncludeLive(e.target.checked)} />
               <span>
                 Also search Google Shopping (live)
-                <span className="block text-xs text-ink/50">
+                <span className="block text-xs text-ink/65">
                   {liveAvailable ? "Uses one of this app's limited monthly searches. Repeats are cached." : "Live search is off. Using the built-in catalog."}
                 </span>
               </span>
             </label>
             {includeLive && liveAvailable && LIVE_RARE.some((a) => prefs[a].mode === "prefer") && (
-              <div className="rounded-lg bg-sand/70 p-3 text-xs text-ink/70" role="note">
+              <div className="rounded-lg bg-sand/70 p-3 text-xs text-ink/80" role="note">
                 Google Shopping titles rarely state{" "}
                 {LIVE_RARE.filter((a) => prefs[a].mode === "prefer").map((a) => ATTRIBUTE_LABELS[a].toLowerCase()).join(", ")}, so live
                 scores look low when you prefer them.
@@ -272,7 +272,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
         <section aria-live="polite" className="space-y-5">
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           {!data && !busy && (
-            <div className="card flex h-full min-h-60 flex-col items-center justify-center gap-2 p-8 text-center text-ink/60">
+            <div className="card flex h-full min-h-60 flex-col items-center justify-center gap-2 p-8 text-center text-ink/75">
               <p className="font-display text-xl text-ink">Ready when you are</p>
               <p className="max-w-sm text-sm">We&apos;re starting from <strong>{original.name}</strong>. Adjust the preferences, then hit &ldquo;Find alternatives&rdquo;.</p>
             </div>
@@ -291,12 +291,12 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
                 </p>
               )}
               {data.live.count > 0 && (
-                <p className="text-xs text-ink/50">Included {data.live.count} live results for “{data.live.query}”{data.live.status === "cached" ? " (cached)" : ""}.</p>
+                <p className="text-xs text-ink/65">Included {data.live.count} live results for “{data.live.query}”{data.live.status === "cached" ? " (cached)" : ""}.</p>
               )}
               {data.notice && <p className="rounded-lg bg-sand px-3 py-2 text-sm" role="status">{data.notice}</p>}
 
               {includeLive && data.live.count > 0 && data.liveStats.hasMustHaves && (
-                <p className="text-sm text-ink/70" role="status">
+                <p className="text-sm text-ink/80" role="status">
                   {data.liveStats.passed === 0
                     ? `None of the ${data.liveStats.fetched} live results met your must-have requirements (live listings often don't state attributes like material or closure). Try changing a must-have to Prefer.`
                     : `${data.liveStats.passed} of ${data.liveStats.fetched} live results met your requirements.`}
@@ -326,14 +326,14 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
                       <div className="flex flex-1 flex-col gap-3 p-4">
                         <div>
                           <h3 className="font-medium leading-snug">{rec.product.name}</h3>
-                          <p className="text-sm text-ink/60">{rec.product.retailer ?? "Unknown retailer"}</p>
+                          <p className="text-sm text-ink/75">{rec.product.retailer ?? "Unknown retailer"}</p>
                         </div>
                         <div>
                           {rec.score === null ? (
                             <p className="text-sm font-semibold">Meets all your must-haves</p>
                           ) : (
                             <>
-                              <p className="text-sm"><span className="text-2xl font-semibold">{Math.round(rec.score)}%</span> <span className="text-ink/60">similarity</span></p>
+                              <p className="text-sm"><span className="text-2xl font-semibold">{Math.round(rec.score)}%</span> <span className="text-ink/75">similarity</span></p>
                               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sand" role="progressbar" aria-valuenow={Math.round(rec.score)} aria-valuemin={0} aria-valuemax={100} aria-label="Similarity score">
                                 <div className="h-full rounded-full bg-clay-500" style={{ width: `${rec.score}%` }} />
                               </div>
@@ -341,10 +341,10 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
                           )}
                         </div>
                         {rec.coverage.total > 0 && (
-                          <p className="rounded-lg bg-sand/70 px-2.5 py-1.5 text-xs text-ink/70">
+                          <p className="rounded-lg bg-sand/70 px-2.5 py-1.5 text-xs text-ink/80">
                             <strong>{rec.coverage.confirmed} of {rec.coverage.total}</strong> preferred details confirmed
                             {rec.coverage.confirmed > 0 && <> · <strong>{rec.coverage.matches} of {rec.coverage.confirmed}</strong> match</>}
-                            {rec.coverage.confirmed < rec.coverage.total && <span className="block text-ink/50">The score gives unconfirmed details no points.</span>}
+                            {rec.coverage.confirmed < rec.coverage.total && <span className="block text-ink/65">The score gives unconfirmed details no points.</span>}
                           </p>
                         )}
                         <p className="text-sm text-ink/80">{rec.explanation}</p>
@@ -363,7 +363,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
                             )}
                           </div>
                           {rec.resultId && (
-                            <div className="flex items-center gap-2 text-xs text-ink/60" role="group" aria-label="Was this helpful?">
+                            <div className="flex items-center gap-2 text-xs text-ink/75" role="group" aria-label="Was this helpful?">
                               <span>Helpful?</span>
                               {(["helpful", "not_helpful"] as const).map((t) => (
                                 <button key={t} aria-pressed={feedback[rec.resultId!] === t} onClick={() => sendFeedback(rec, t)}
@@ -383,7 +383,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
               </div>
                 ))}
 
-              <p className="text-xs text-ink/50">
+              <p className="text-xs text-ink/65">
                 Considered {data.considered} products. Excluded: {data.excluded.mustFail} failed a must-have, {data.excluded.unknownRequired} couldn&apos;t confirm a must-have, {data.excluded.sameProduct + data.excluded.duplicate} same/duplicate.
               </p>
             </>
@@ -400,16 +400,16 @@ function CompareTable({ original, recs }: { original: string; recs: Rec[] }) {
       <h3 className="px-5 pt-4 font-display text-lg">Side-by-side</h3>
       <table className="mt-2 w-full min-w-[560px] text-sm">
         <thead>
-          <tr className="text-left text-xs uppercase tracking-wide text-ink/50">
+          <tr className="text-left text-xs uppercase tracking-wide text-ink/65">
             <th className="px-5 py-2 font-semibold">Attribute</th>
-            <th className="px-3 py-2 font-semibold">Original<span className="block truncate font-normal normal-case text-ink/60">{original}</span></th>
-            {recs.map((r, i) => <th key={i} className="px-3 py-2 font-semibold">#{i + 1}<span className="block max-w-[10rem] truncate font-normal normal-case text-ink/60">{r.product.name}</span></th>)}
+            <th className="px-3 py-2 font-semibold">Original<span className="block truncate font-normal normal-case text-ink/75">{original}</span></th>
+            {recs.map((r, i) => <th key={i} className="px-3 py-2 font-semibold">#{i + 1}<span className="block max-w-[10rem] truncate font-normal normal-case text-ink/75">{r.product.name}</span></th>)}
           </tr>
         </thead>
         <tbody>
           <tr className="border-t border-ink/5">
-            <td className="px-5 py-2 text-ink/60">Similarity</td>
-            <td className="px-3 py-2 text-ink/40">—</td>
+            <td className="px-5 py-2 text-ink/75">Similarity</td>
+            <td className="px-3 py-2 text-ink/55">—</td>
             {recs.map((r, i) => <td key={i} className="px-3 py-2 font-semibold">{r.score === null ? "Not scored" : `${Math.round(r.score)}%`}</td>)}
           </tr>
           {ATTRIBUTES.map((a, row) => {
@@ -419,10 +419,10 @@ function CompareTable({ original, recs }: { original: string; recs: Rec[] }) {
                 <td className="px-5 py-2">
                   {ATTRIBUTE_LABELS[a]}
                   {first.mode !== "ignore" && (
-                    <span className="ml-2 rounded-full bg-sand px-1.5 py-0.5 text-[10px] uppercase text-ink/60">{first.mode === "must" ? "must" : "prefer"}</span>
+                    <span className="ml-2 rounded-full bg-sand px-1.5 py-0.5 text-[10px] uppercase text-ink/75">{first.mode === "must" ? "must" : "prefer"}</span>
                   )}
                 </td>
-                <td className="px-3 py-2">{first.original ?? <span className="text-ink/40">Unknown</span>}</td>
+                <td className="px-3 py-2">{first.original ?? <span className="text-ink/55">Unknown</span>}</td>
                 {recs.map((r, i) => {
                   const c = r.cells[row];
                   const tone = c.status === "match" ? "bg-green-50 text-green-900" : c.status === "differ" ? "bg-amber-50 text-amber-900" : "bg-gray-50 text-gray-500";
@@ -438,7 +438,7 @@ function CompareTable({ original, recs }: { original: string; recs: Rec[] }) {
           })}
         </tbody>
       </table>
-      <p className="px-5 py-3 text-xs text-ink/50">Green = matches your target · Amber = differs · Grey = not confirmed. Ranked by similarity score, highest first.</p>
+      <p className="px-5 py-3 text-xs text-ink/65">Green = matches your target · Amber = differs · Grey = not confirmed. Ranked by similarity score, highest first.</p>
     </section>
   );
 }

@@ -35,7 +35,7 @@ export function UpgradeForm() {
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <p className="text-sm text-ink/70">Add an email and password to keep your wishlist and sign in from anywhere.</p>
+      <p className="text-sm text-ink/80">Add an email and password to keep your wishlist and sign in from anywhere.</p>
       <div>
         <label className="label" htmlFor="up-email">Email</label>
         <input id="up-email" type="email" required autoComplete="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
