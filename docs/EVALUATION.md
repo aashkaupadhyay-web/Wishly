@@ -37,6 +37,10 @@ A setting counts as correct only if attribute, mode (must / prefer / don't care)
 
 _None._
 
+## 3. AI photo reading (your own labeled photos)
+
+No `eval/images/labels.json` yet. Add 15-20 of your own bag photos and labels (see `eval/images/README.md`) to measure the AI photo reader.
+
 ## Caveats
 
 - Small hand-labeled sets (50 and 40); they find failure modes, they don't estimate real-world accuracy.

@@ -31,7 +31,14 @@ Catalog bags (fully attributed) always outranked live listings, so live results 
 - **Evaluation harness** (`eval/`, `npm run eval`, `docs/EVALUATION.md`): 50 hand-labeled "describe what you want" cases (basic, modes, synonyms, multi, unsupported, adversarial, noisy) and 40 listing titles (10+ traps) scored on precision, recall, invented/wrong values and note recall. Rules always run; the Gemini preference-parser row appears when `GEMINI_API_KEY` is set (run with `npm.cmd` in PowerShell if script execution is blocked). Rules baseline is a regression floor in `tests/eval.test.ts`.
 - **Bugs the first run found** (before: 4 invented attributes on the 40 titles, precision 96.9%; after: 0, 100%): "Rose Gold Hardware" read as Gold, "Leather-Look" as Leather, "Faux Suede" as Suede, "Large Capacity" as size Large. If you use live search, run `delete from serpapi_cache;` so stale normalised results are dropped.
 - **Label correction after seeing results:** injection cases `a01`/`a02` no longer expect a "can't express this" note (they are not shopper requests, so by the labeling rule the parser has nothing to report). Note recall went 54.5% -> 66.7% partly because of this, not because the parser improved.
-- **Decision (user): evaluation first, no new AI yet.** A second AI use (Gemini reading live listing titles for attributes the rules miss) was designed and built, then removed the same day at the user's request so the project starts with measurement. The AI hard rule stays "exactly one place". The design is recorded in `docs/DECISIONS.md` as a candidate to revisit once the baseline numbers exist.
+- **Decision (user): evaluation first.** An AI reader for live listing titles was designed and built, then removed the same day at the user's request so the project starts with measurement. The design is in `docs/DECISIONS.md` as a deferred candidate.
+
+## 2026-12-06 (later): AI photo reading
+
+- **"Read photo with AI"** on the save-a-product page (`src/lib/ai/vision.ts`, `/api/read-image`, `ENABLE_AI_VISION`). Chosen by the user from a list of AI ideas. Opt-in per click; downsized in the browser; payload checked server-side (type, size, magic bytes); Gemini vision called once; only "clear" answers with whitelisted values for category, color, material, silhouette, hardware and closure are kept; `ProductForm` fills only EMPTY fields (edits are never overwritten); nothing stored or logged. Size and style are never requested; Vegan Leather is not offered.
+- Shared Gemini call moved to `src/lib/ai/gemini.ts` (text parse behaviour unchanged, now accepts image parts).
+- `npm run eval` gained a photo section that scores the reader on your own labeled photos in `eval/images/` (none yet).
+- **Decision (user):** allow a second AI use, strictly as input reading; the AI hard rule is now "exactly two places". Rank/score/explain stay AI-free. The original brief (`docs/REQUIREMENTS.md`: "Screenshot save: no external AI") is unchanged and is deliberately superseded here.
 
 ## Decisions made with the user along the way
 

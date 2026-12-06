@@ -56,9 +56,24 @@ interface Shot {
   initial: FormValues;
   found: string[];
   failed: boolean;
+  /** Optional AI photo reading (only when the user clicks the button). */
+  ai?: "reading" | "done" | "error";
+  aiFill?: Partial<FormValues>;
+  aiNote?: string;
 }
 
-export function NewProductClient({ known }: { known: Known[] }) {
+/** Keeps the upload comfortably under the server's size limit by shrinking until it fits. */
+async function shrinkForAi(src: string): Promise<string> {
+  const MAX_BASE64 = 500_000;
+  for (const side of [1024, 768, 512]) {
+    const dataUrl = await rasterize(src, side, "image/jpeg");
+    const data = dataUrl.split(",")[1] ?? "";
+    if (data.length <= MAX_BASE64) return data;
+  }
+  throw new Error("That image is too large to send.");
+}
+
+export function NewProductClient({ known, aiVision = false }: { known: Known[]; aiVision?: boolean }) {
   const [tab, setTab] = useState<"url" | "screenshot">("url");
 
   // URL flow
@@ -131,6 +146,39 @@ export function NewProductClient({ known }: { known: Known[] }) {
     reader.readAsDataURL(file);
   }
 
+  /** Opt-in: sends the (downsized) image to Google Gemini and fills EMPTY fields with what it clearly sees. */
+  async function readWithAi() {
+    if (!shot || shot.ai === "reading") return;
+    const src = shot.src;
+    setShot((s) => (s ? { ...s, ai: "reading", aiNote: undefined } : s));
+    try {
+      const data = await shrinkForAi(src);
+      const res = await fetch("/api/read-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mime: "image/jpeg", data }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error ?? "AI couldn't read this photo.");
+      const attrs = (json.attributes ?? {}) as Partial<Record<keyof typeof ATTRIBUTE_LABELS, string>>;
+      const names = (Object.keys(attrs) as (keyof typeof ATTRIBUTE_LABELS)[]).filter((k) => attrs[k]).map((k) => ATTRIBUTE_LABELS[k].toLowerCase());
+      setShot((s) =>
+        s && s.src === src
+          ? {
+              ...s,
+              ai: "done",
+              aiFill: attrs as Partial<FormValues>,
+              aiNote: names.length
+                ? `AI suggested: ${names.join(", ")}. Only empty fields were filled. Please check them.`
+                : "AI couldn't clearly see any details in this photo, so nothing was filled in.",
+            }
+          : s,
+      );
+    } catch (e) {
+      setShot((s) => (s && s.src === src ? { ...s, ai: "error", aiNote: e instanceof Error ? e.message : "AI couldn't read this photo." } : s));
+    }
+  }
+
   function skip() {
     runId.current++; // ignore the in-flight result
     setShot((s) => (s ? { ...s, phase: "ready", initial: emptyValues, found: [], failed: false } : s));
@@ -201,7 +249,8 @@ export function NewProductClient({ known }: { known: Known[] }) {
             <button type="button" className="btn-ghost" onClick={() => analyse("/sample-screenshot.svg")}>Use the sample screenshot</button>
           </div>
           <p className="text-xs text-ink/75">
-            We read the text in your screenshot <strong>in your browser</strong> to pre-fill the form. The image is never uploaded. You review and edit everything before saving.
+            We read the text in your screenshot <strong>in your browser</strong> to pre-fill the form. The image is never uploaded
+            {aiVision ? <>, unless you choose &quot;Read photo with AI&quot; after it loads</> : null}. You review and edit everything before saving.
           </p>
           {shot && (
             <div className="grid gap-6 md:grid-cols-[220px_1fr]">
@@ -211,6 +260,19 @@ export function NewProductClient({ known }: { known: Known[] }) {
                   <input type="checkbox" className="mt-1 accent-clay-600" checked={retain} onChange={(e) => setRetain(e.target.checked)} />
                   <span>Keep this image with the saved product <span className="block text-xs text-ink/65">Off by default. If unchecked, the screenshot is discarded.</span></span>
                 </label>
+                {aiVision && shot.phase === "ready" && (
+                  <div className="space-y-1.5 rounded-xl border border-ink/10 p-3">
+                    <button type="button" className="btn-ghost w-full" disabled={shot.ai === "reading"} onClick={readWithAi}>
+                      {shot.ai === "reading" ? "Reading photo…" : "✨ Read photo with AI"}
+                    </button>
+                    <p className="text-xs text-ink/70">
+                      Optional. Sends <strong>this image</strong> to Google&apos;s Gemini to suggest bag type, color, hardware, closure and an obvious material. It can&apos;t judge size or style. Not stored. Suggestions fill only empty fields.
+                    </p>
+                    {shot.aiNote && (
+                      <p role="status" className={`text-xs ${shot.ai === "error" ? "text-red-700" : "text-ink/80"}`}>{shot.aiNote}</p>
+                    )}
+                  </div>
+                )}
               </div>
               {shot.phase === "reading" ? (
                 <div className="space-y-3 rounded-2xl border border-ink/10 p-5" role="status" aria-live="polite">
@@ -225,6 +287,7 @@ export function NewProductClient({ known }: { known: Known[] }) {
                 <ProductForm
                   key={`${shot.src.slice(-40)}-${shot.found.join()}-${shot.failed}`}
                   initial={shot.initial}
+                  fill={shot.aiFill}
                   submitLabel="Confirm & save"
                   onBeforeSubmit={async (v) => (retain ? { ...v, image_url: await rasterize(shot.src, 640, "image/jpeg") } : v)}
                   notice={

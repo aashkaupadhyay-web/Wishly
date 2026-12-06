@@ -14,7 +14,11 @@ Docs, read before changing behaviour:
 ## Hard rules (from the original product brief; don't break these)
 
 - **$0 budget.** No paid AI/APIs, no paid plans. Only free tiers (Supabase, Vercel Hobby, SerpAPI free = 250 searches/month).
-- **AI is allowed in exactly one place:** the optional free-tier Google Gemini call that turns the "Describe what you want" text into preference settings (`src/lib/ai/`, `/api/parse-request`). It must stay optional (`ENABLE_AI_PARSE` + `GEMINI_API_KEY`), send only the typed text, have its output validated against whitelists (never trusted), and fall back to the rule parser (`src/lib/nlsearch.ts`) on any failure. **AI must never rank, score, explain, or judge products.**
+- **AI is allowed in exactly two places** (both optional, free-tier Google Gemini, in `src/lib/ai/`), only as *input reading*. (The original brief said one; the user approved the second on 2026-12-06. See `docs/DECISIONS.md`.)
+  1. **"Describe what you want" → preference settings** (`/api/parse-request`, `ENABLE_AI_PARSE` + `GEMINI_API_KEY`): sends only the typed text, output validated against whitelists, falls back to the rule parser (`src/lib/nlsearch.ts`) on any failure.
+  2. **"Read photo with AI" on the save-a-product page** (`vision.ts`, `/api/read-image`, `ENABLE_AI_VISION` + `GEMINI_API_KEY`): the image is sent to Google **only when the user clicks the button**, is never stored or logged, and only suggests attributes a photo can show (never size or style). Only answers labeled "clear" are kept, values are whitelisted, and suggestions fill only EMPTY form fields; the user confirms before saving. Without the flag or on any failure the in-browser OCR flow is unchanged.
+  - **AI must never rank, score, explain, or judge products.** Output is always untrusted and validated.
+  - Measure changes with `npm run eval` (`eval/`, report in `docs/EVALUATION.md`). Add a gold case for every bug found.
 - **SerpAPI is optional and capped at 250 searches/month for the whole app** (not per user). The cap is enforced atomically in SQL (`reserve_serpapi_search`) and hard-coded at 250. Reserve a credit *before* calling, count failures, never retry, check cache *before* reserving. The app must work with no key / `ENABLE_SERPAPI=false`.
 - **One recommendation engine** (`src/lib/engine/match.ts`) for both catalog and live results. Never fork it.
 - **Never treat unknown as a match.** Unknown / "Other" earn no points and fail must-haves. Don't infer attributes the text doesn't state.

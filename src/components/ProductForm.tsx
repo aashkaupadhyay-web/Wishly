@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ATTRIBUTE_LABELS, OPTIONS } from "@/lib/config";
 
 export interface FormValues {
@@ -49,9 +49,11 @@ function AttrSelect({ id, label, value, onChange }: { id: string; label: string;
 }
 
 export function ProductForm({
-  initial, itemId, submitLabel, onBeforeSubmit, notice, extra,
+  initial, itemId, submitLabel, onBeforeSubmit, notice, extra, fill,
 }: {
   initial: FormValues;
+  /** Late suggestions (e.g. from the AI photo reader). Only fields that are still empty are filled; edits are never overwritten. */
+  fill?: Partial<FormValues>;
   /** Additional fields sent with the payload (e.g. catalog_product_id for recognised sample URLs). */
   extra?: Record<string, unknown>;
   itemId?: string;
@@ -65,6 +67,15 @@ export function ProductForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof FormValues) => (val: string) => setV((p) => ({ ...p, [k]: val }));
+
+  useEffect(() => {
+    if (!fill) return;
+    setV((p) => {
+      const next = { ...p };
+      for (const [k, val] of Object.entries(fill) as [keyof FormValues, string | undefined][]) if (val && !p[k]) next[k] = val;
+      return next;
+    });
+  }, [fill]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

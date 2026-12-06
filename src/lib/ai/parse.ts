@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { OPTIONS } from "../config";
+import { callGeminiJson } from "./gemini";
 import type { NlResult } from "../nlsearch";
 import { ATTRIBUTES, type Attribute, type AttributePreference, type PreferenceMode } from "../types";
 
@@ -9,7 +10,6 @@ import { ATTRIBUTES, type Attribute, type AttributePreference, type PreferenceMo
  * every attribute, mode and value is checked against fixed whitelists, anything else is dropped.
  * It never ranks, scores or explains products.
  */
-const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 const MODES = new Set<PreferenceMode>(["must", "prefer", "ignore"]);
 
 export interface AiDeps {
@@ -67,36 +67,11 @@ export function validateAiOutput(raw: unknown): NlResult {
   return { updates, notes: notes.slice(0, 5) };
 }
 
-function extractJson(text: string): unknown {
-  const t = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-  return JSON.parse(t);
-}
-
 /** Never throws. The API key travels in a header, never in the URL or in any message we return. */
 export async function parseWithAi(text: string, deps: AiDeps): Promise<AiOutcome> {
-  if (!/^[a-z0-9._-]+$/i.test(deps.model)) return { ok: false, reason: "invalid model name" };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), deps.timeoutMs ?? 8000);
-  try {
-    const res = await (deps.fetchImpl ?? fetch)(`${ENDPOINT}/${deps.model}:generateContent`, {
-      method: "POST",
-      signal: ctrl.signal,
-      cache: "no-store",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": deps.apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt() }] },
-        contents: [{ role: "user", parts: [{ text: `Shopper description:\n"""\n${text}\n"""` }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 600 },
-      }),
-    });
-    if (!res.ok) return { ok: false, reason: `AI HTTP ${res.status}` };
-    const json = await res.json();
-    const out = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (typeof out !== "string") return { ok: false, reason: "empty AI answer" };
-    return { ok: true, result: validateAiOutput(extractJson(out)) };
-  } catch (e) {
-    return { ok: false, reason: e instanceof Error && e.name === "AbortError" ? "AI timed out" : "AI request failed" };
-  } finally {
-    clearTimeout(timer);
-  }
+  const out = await callGeminiJson(
+    { system: systemPrompt(), parts: [{ text: `Shopper description:\n"""\n${text}\n"""` }], maxOutputTokens: 600 },
+    deps,
+  );
+  return out.ok ? { ok: true, result: validateAiOutput(out.json) } : out;
 }
