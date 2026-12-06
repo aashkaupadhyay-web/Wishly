@@ -26,6 +26,13 @@ Catalog bags (fully attributed) always outranked live listings, so live results 
 - **Optional AI parsing (Gemini free tier)** for the "Describe what you want" box, with whitelisted validation and automatic fallback to the rules; user explicitly approved sending the typed text to Google.
 - **Natural-language preferences:** "Describe what you want" box on Discover (rule-based, no credits). Also removed "rose" (Pink) and "silver bag/tote" (Gray) from the color rules because they misfire on phrases like "rose gold hardware". Note: OneDrive can lock `.next` during local builds (EBUSY/EINVAL); delete `.next` and rebuild.
 
+## 2026-12-06: evaluation harness
+
+- **Evaluation harness** (`eval/`, `npm run eval`, `docs/EVALUATION.md`): 50 hand-labeled "describe what you want" cases (basic, modes, synonyms, multi, unsupported, adversarial, noisy) and 40 listing titles (10+ traps) scored on precision, recall, invented/wrong values and note recall. Rules always run; the Gemini preference-parser row appears when `GEMINI_API_KEY` is set (run with `npm.cmd` in PowerShell if script execution is blocked). Rules baseline is a regression floor in `tests/eval.test.ts`.
+- **Bugs the first run found** (before: 4 invented attributes on the 40 titles, precision 96.9%; after: 0, 100%): "Rose Gold Hardware" read as Gold, "Leather-Look" as Leather, "Faux Suede" as Suede, "Large Capacity" as size Large. If you use live search, run `delete from serpapi_cache;` so stale normalised results are dropped.
+- **Label correction after seeing results:** injection cases `a01`/`a02` no longer expect a "can't express this" note (they are not shopper requests, so by the labeling rule the parser has nothing to report). Note recall went 54.5% -> 66.7% partly because of this, not because the parser improved.
+- **Decision (user): evaluation first, no new AI yet.** A second AI use (Gemini reading live listing titles for attributes the rules miss) was designed and built, then removed the same day at the user's request so the project starts with measurement. The AI hard rule stays "exactly one place". The design is recorded in `docs/DECISIONS.md` as a candidate to revisit once the baseline numbers exist.
+
 ## Decisions made with the user along the way
 
 - Live search checkbox is opt-in per search.

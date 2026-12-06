@@ -16,6 +16,8 @@ _Last updated: 2026-11-24._
 
 - **AI parsing has never been run against the real Gemini API** (no key was available in development). It is covered by mocked tests only. The default model name (`gemini-3.5-flash-lite`) and free-tier availability come from Google's docs, which were inconsistent; if it fails the UI shows the reason and uses the rules. Gemini request shape: `generateContent` with JSON mime type, key in `x-goog-api-key`.
 
+- **Eval gold sets were drafted by Claude** and need team review; they are small (50 + 40) and find failure modes rather than estimating accuracy. The 40 titles were written by us, not sampled from real Google Shopping; the rules read ~94% of what they state, so real listings may behave differently. To measure that, label 30-50 real titles (from `serpapi_cache` in Supabase, which costs no credits) and add them to `eval/title-cases.ts`.
+- The Gemini row of `docs/EVALUATION.md` is empty until the eval is run with a real `GEMINI_API_KEY`.
 - OCR on arbitrary user screenshots (quality varies; text only, not images; retailer is not guessed).
 - Live results confirm few attributes, so similarity scores are low by design; coverage shows why.
 - Google may return results that ignore soft query words (e.g. leather bags for a nylon search).
@@ -29,5 +31,6 @@ _Last updated: 2026-11-24._
 
 - Per-key SerpAPI quotas / multiple keys.
 - Product-detail enrichment for live results (costs extra credits per listing).
+- AI reading of live listing titles (Gemini fills attributes the rules miss, with a verified quote per value). Designed and prototyped, then removed to start with evaluation; see `docs/DECISIONS.md`.
 - CAPTCHA for anonymous sign-ins.
 - Resetting the quota counter on SerpAPI's own billing date.

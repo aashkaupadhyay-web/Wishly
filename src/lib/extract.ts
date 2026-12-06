@@ -28,8 +28,10 @@ const COLOR: Rule[] = [
 const MATERIAL: Rule[] = [
   [/\b(vegan|faux|pu)[\s-]leather\b/i, "Vegan Leather"],
   // Plain "leather" must not fire on "vegan/faux/PU leather".
-  [/(?<!\b(?:vegan|faux|pu)[\s-])\bleather\b/i, "Leather"],
-  [/\bsuede\b/i, "Suede"],
+  // "leather-look" / "leather-like" imitate leather, so they don't state real leather.
+  [/(?<!\b(?:vegan|faux|pu)[\s-])\bleather\b(?![\s-]*(?:look|like)\b)/i, "Leather"],
+  // "faux suede" is not suede.
+  [/(?<!\b(?:faux|vegan)[\s-])\bsuede\b/i, "Suede"],
   [/\bcanvas\b/i, "Canvas"],
   [/\bnylon\b/i, "Nylon"],
 ];
@@ -48,7 +50,8 @@ const SILHOUETTE: Rule[] = [
   [/\btrapezoid\b/i, "Trapezoid"],
 ];
 const HARDWARE: Rule[] = [
-  [/\bgold[\s-]?(tone\b|hardware\b)/i, "Gold"],
+  // "rose gold" is a different finish from Gold.
+  [/(?<!\brose[\s-])\bgold[\s-]?(tone\b|hardware\b)/i, "Gold"],
   [/\bsilver[\s-]?(tone\b|hardware\b)/i, "Silver"],
   [/\bbrass\s+hardware\b/i, "Brass"],
   [/\bblack\s+hardware\b/i, "Black"],
@@ -71,8 +74,9 @@ function detect(text: string, rules: Rule[]): string | null {
 /** Size words only count when they plainly describe the bag ("medium leather tote", "size: large"). */
 function detectSize(text: string): string | null {
   const found = new Set<string>();
+  // "Large Capacity Crossbody Bag" describes capacity, not the bag's size class, so it is excluded.
   const re =
-    /\b(mini|small|medium|large)\b(?:\W+\w+){0,2}?\W+(?:bag|tote|handbag|satchel|crossbody|purse)\b|\b(mini|small|medium|large)\s+size\b|\bsize\W{0,3}(mini|small|medium|large)\b/gi;
+    /\b(mini|small|medium|large)\b(?!\W+capacity\b)(?:\W+\w+){0,2}?\W+(?:bag|tote|handbag|satchel|crossbody|purse)\b|\b(mini|small|medium|large)\s+size\b|\bsize\W{0,3}(mini|small|medium|large)\b/gi;
   for (const m of text.matchAll(re)) {
     const word = (m[1] ?? m[2] ?? m[3]).toLowerCase();
     found.add(word[0].toUpperCase() + word.slice(1));
