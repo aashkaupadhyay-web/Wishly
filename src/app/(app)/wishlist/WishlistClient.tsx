@@ -11,6 +11,8 @@ export function WishlistClient({ rows }: { rows: WishlistRow[] }) {
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  /** False only if the database migration for re-showing links hasn't been applied yet. */
+  const [redisplayable, setRedisplayable] = useState(true);
 
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -32,6 +34,8 @@ export function WishlistClient({ rows }: { rows: WishlistRow[] }) {
     setBusy(false);
     if (!res.ok) return setError(json.error ?? "Could not create the link");
     setLink(`${window.location.origin}/s/${json.token}`);
+    setRedisplayable(json.redisplayable !== false);
+    setCopied(false);
     setSelected(new Set());
     setSelecting(false);
   }
@@ -55,7 +59,11 @@ export function WishlistClient({ rows }: { rows: WishlistRow[] }) {
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {link && (
         <div role="status" className="card space-y-2 border-green-200 bg-green-50 p-4">
-          <p className="text-sm font-medium text-green-900">Share link created. Copy it now: for your security it won&apos;t be shown again.</p>
+          <p className="text-sm font-medium text-green-900">
+            {redisplayable
+              ? "Share link created. You can copy it again any time under Shared Wishlist."
+              : "Share link created. Copy it now: it won't be shown again."}
+          </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input readOnly className="input font-mono text-xs" value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Share link" />
             <button className="btn-primary shrink-0" onClick={async () => { await navigator.clipboard.writeText(link); setCopied(true); }}>

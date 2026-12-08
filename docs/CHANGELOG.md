@@ -47,3 +47,9 @@ Catalog bags (fully attributed) always outranked live listings, so live results 
 - Guests may use live search.
 - Build the coverage line and live shortcut (options 1 and 3); skip per-listing detail enrichment (costs extra credits).
 - Publish the repo as public under `aashkaupadhyay-web/Wishly`.
+
+## 2026-12-08: share links can be shown again
+
+- Owners can now copy their share links any time under **Shared Wishlist** (user request). The token is stored in a new owner-only column, with a check constraint tying it to its hash. **Requires running `supabase/migrations/20261208000000_share_token_visible.sql` in the Supabase SQL editor** (safe to repeat). Until then the app falls back to the old behavior (link shown once) instead of breaking sharing.
+- Links created before the migration still work but show a note instead of an address. Create a new link if you need one you can copy.
+- Security tradeoff recorded in `docs/DECISIONS.md`: a database leak or backup would now expose live links.

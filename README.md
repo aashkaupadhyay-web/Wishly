@@ -101,7 +101,7 @@ Live listings only get attributes their title/snippet explicitly states (simple 
 
 ## Sharing
 
-*My Wishlist → Select items to share* creates a link with a 256-bit random token. Only its SHA-256 hash is stored, so the address is shown **once**. Visitors see only name, image, retailer, attributes and original link, never ids or account data. Owners revoke under **Shared Wishlist**; revoked links stop working immediately.
+*My Wishlist → Select items to share* creates a link with a 256-bit random token. The token is stored (visible only to you) so you can copy the link again any time under **Shared Wishlist**; lookups use its SHA-256 hash. Links created before migration `20261208000000` can't be re-displayed. Visitors see only name, image, retailer, attributes and original link, never ids or account data. Owners revoke under **Shared Wishlist**; revoked links stop working immediately.
 
 ## Tests
 

@@ -22,12 +22,16 @@ export async function POST(req: Request) {
     .eq("user_id", auth.user.id);
   if (!owned || owned.length !== itemIds.length) return jsonError("Some items were not found", 404);
 
-  const token = randomBytes(32).toString("base64url"); // 256 bits; shown once, only its hash is stored
-  const { data: share, error } = await auth.supabase
-    .from("shared_wishlists")
-    .insert({ owner_user_id: auth.user.id, token_hash: hashToken(token) })
-    .select("id")
-    .single();
+  const token = randomBytes(32).toString("base64url"); // 256 bits
+  const row = { owner_user_id: auth.user.id, token_hash: hashToken(token) };
+  // Store the token too so the owner can re-display the link (migration 20261208000000).
+  let stored = true;
+  let { data: share, error } = await auth.supabase.from("shared_wishlists").insert({ ...row, token }).select("id").single();
+  if (error && /token/i.test(error.message)) {
+    // Migration not applied yet: fall back to hash-only (link is shown once) instead of breaking sharing.
+    stored = false;
+    ({ data: share, error } = await auth.supabase.from("shared_wishlists").insert(row).select("id").single());
+  }
   if (error || !share) return jsonError("Could not create link", 500);
 
   const { error: itemsError } = await auth.supabase
@@ -37,5 +41,5 @@ export async function POST(req: Request) {
     await auth.supabase.from("shared_wishlists").delete().eq("id", share.id);
     return jsonError("Could not create link", 500);
   }
-  return NextResponse.json({ id: share.id, token }, { status: 201 });
+  return NextResponse.json({ id: share.id, token, redisplayable: stored }, { status: 201 });
 }

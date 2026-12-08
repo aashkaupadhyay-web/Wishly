@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TOKEN_RE } from "@/lib/share";
 
 export interface ShareRow {
@@ -10,6 +10,8 @@ export interface ShareRow {
   created_at: string;
   revoked_at: string | null;
   names: string[];
+  /** The link's secret. Null for links created before it was stored (they work, but can't be shown). */
+  token: string | null;
 }
 
 export function SharedClient({ shares }: { shares: ShareRow[] }) {
@@ -17,6 +19,19 @@ export function SharedClient({ shares }: { shares: ShareRow[] }) {
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  // Known only in the browser; set after mount so server and client markup match.
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+
+  async function copy(id: string, token: string) {
+    try {
+      await navigator.clipboard.writeText(`${origin}/s/${token}`);
+      setCopiedId(id);
+    } catch {
+      setError("Couldn't copy automatically. Select the link and copy it.");
+    }
+  }
 
   function open(e: React.FormEvent) {
     e.preventDefault();
@@ -63,18 +78,36 @@ export function SharedClient({ shares }: { shares: ShareRow[] }) {
         ) : (
           <ul className="space-y-3">
             {active.map((s) => (
-              <li key={s.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="min-w-0">
-                  <p className="font-medium">{s.names.length} item{s.names.length === 1 ? "" : "s"} shared</p>
-                  <p className="truncate text-sm text-ink/75">{s.names.join(", ") || "Items were removed"}</p>
-                  <p className="text-xs text-ink/55">Created {new Date(s.created_at).toLocaleDateString()}</p>
+              <li key={s.id} className="card space-y-3 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">{s.names.length} item{s.names.length === 1 ? "" : "s"} shared</p>
+                    <p className="truncate text-sm text-ink/75">{s.names.join(", ") || "Items were removed"}</p>
+                    <p className="text-xs text-ink/55">Created {new Date(s.created_at).toLocaleDateString()}</p>
+                  </div>
+                  <button className="btn-danger" disabled={busyId === s.id} onClick={() => revoke(s.id)}>{busyId === s.id ? "Revoking…" : "Revoke"}</button>
                 </div>
-                <button className="btn-danger" disabled={busyId === s.id} onClick={() => revoke(s.id)}>{busyId === s.id ? "Revoking…" : "Revoke"}</button>
+                {s.token ? (
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      readOnly
+                      className="input font-mono text-xs"
+                      value={`${origin}/s/${s.token}`}
+                      onFocus={(e) => e.currentTarget.select()}
+                      aria-label="Share link"
+                    />
+                    <button className="btn-primary shrink-0" onClick={() => copy(s.id, s.token!)}>{copiedId === s.id ? "Copied" : "Copy"}</button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink/65">
+                    This link was created before addresses could be shown again, so it can&apos;t be displayed. It still works for anyone who has it. Create a new link from My Wishlist if you need one you can copy.
+                  </p>
+                )}
               </li>
             ))}
           </ul>
         )}
-        <p className="text-xs text-ink/65">For security, link addresses are shown only once at creation (we store just a hash). To share again, create a new link.</p>
+        <p className="text-xs text-ink/65">Anyone with a link can view its items, read-only. Revoke a link to stop it working immediately.</p>
       </section>
 
       {revoked.length > 0 && (

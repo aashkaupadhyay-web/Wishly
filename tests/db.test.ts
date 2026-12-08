@@ -3,6 +3,7 @@
  * (anon / authenticated / service_role) and an auth.uid() shim, then checks RLS isolation,
  * the atomic quota function, and the shared-wishlist access path.
  */
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -52,6 +53,8 @@ beforeAll(async () => {
   `);
   await db.exec(sql("migrations/20260101000000_schema.sql"));
   await db.exec(sql("migrations/20260101000100_rls_and_functions.sql"));
+  await db.exec(sql("migrations/20261208000000_share_token_visible.sql"));
+  await db.exec(sql("migrations/20261208000000_share_token_visible.sql")); // must be safe to run twice
   await db.exec(sql("seed.sql"));
   await db.exec(`insert into auth.users (id, email) values ('${A}', 'a@example.com'), ('${B}', 'b@example.com');`);
 }, 60_000);
@@ -192,5 +195,55 @@ describe("share links", () => {
       await q("delete from wishlist_items where id = $1", [itemA1]);
     });
     expect(await as("service_role", null, () => q("select * from get_shared_wishlist($1)", [TOKEN_HASH]))).toHaveLength(0);
+  });
+});
+
+describe("share links the owner can re-display (stored token)", () => {
+  const token = randomBytes(32).toString("base64url");
+  const hash = createHash("sha256").update(token).digest("hex"); // same as hashToken() in src/lib/share-server.ts
+  let id: string;
+
+  it("lets the owner store a token and read it back later", async () => {
+    await as("authenticated", A, async () => {
+      id = (await q(`insert into shared_wishlists (owner_user_id, token_hash, token) values ('${A}', $1, $2) returning id`, [hash, token]))[0].id as string;
+      await q("insert into shared_wishlist_items (shared_wishlist_id, wishlist_item_id) values ($1, $2)", [id, itemA2]);
+      expect((await q("select token from shared_wishlists where id = $1", [id]))[0].token).toBe(token);
+    });
+  });
+
+  it("rejects a token that doesn't match its hash, or isn't a well-formed token", async () => {
+    await as("authenticated", A, async () => {
+      const other = randomBytes(32).toString("base64url");
+      expect(await fails(`insert into shared_wishlists (owner_user_id, token_hash, token) values ('${A}', $1, $2)`, [hash, other])).toMatch(/shared_wishlists_token_matches_hash/);
+      expect(await fails(`insert into shared_wishlists (owner_user_id, token_hash, token) values ('${A}', $1, 'short')`, ["x".repeat(64)])).toMatch(/shared_wishlists_token_matches_hash/);
+    });
+  });
+
+  it("keeps the token private: other users and signed-out visitors can't read it", async () => {
+    await as("authenticated", B, async () => {
+      expect(await q("select token from shared_wishlists where id = $1", [id])).toHaveLength(0);
+    });
+    await as("anon", null, async () => {
+      expect(await q("select token from shared_wishlists")).toHaveLength(0);
+    });
+  });
+
+  it("the public read path still works by hash and never returns the token", async () => {
+    const rows = await as("service_role", null, () => q("select * from get_shared_wishlist($1)", [hash]));
+    expect(rows).toHaveLength(1);
+    expect(Object.keys(rows[0])).not.toContain("token");
+    expect(JSON.stringify(rows)).not.toContain(token);
+  });
+
+  it("revoking still stops the link even though the token is stored", async () => {
+    await as("authenticated", A, async () => {
+      await q("update shared_wishlists set revoked_at = now() where id = $1", [id]);
+    });
+    expect(await as("service_role", null, () => q("select * from get_shared_wishlist($1)", [hash]))).toHaveLength(0);
+  });
+
+  it("links created before the migration (null token) are unaffected", async () => {
+    const old = await as("service_role", null, () => q("select token from shared_wishlists where token_hash = $1", [TOKEN_HASH]));
+    expect(old[0].token).toBeNull();
   });
 });

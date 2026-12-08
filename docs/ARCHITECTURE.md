@@ -51,4 +51,4 @@ Chosen in the browser, rasterised on a canvas, OCR'd with Tesseract.js (engine d
 
 ## Sharing
 
-Owner selects items -> API creates a 32-byte random token, stores only its hash, and shows the link once. `/s/[token]` calls `get_shared_wishlist` via the service role and renders only whitelisted fields. Revoking sets `revoked_at`; the link then returns nothing.
+Owner selects items -> API creates a 32-byte random token and stores both the token (owner-readable only, so the link can be re-displayed under Shared Wishlist) and its SHA-256 hash (the lookup key). Links created before migration `20261208000000` have no stored token: they work but can't be shown again. `/s/[token]` calls `get_shared_wishlist` via the service role and renders only whitelisted fields. Revoking sets `revoked_at`; the link then returns nothing.
