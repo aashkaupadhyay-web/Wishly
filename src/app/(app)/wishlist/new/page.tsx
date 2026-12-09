@@ -12,7 +12,7 @@ export default async function NewProductPage() {
     id: p.id!, name: p.name, retailer: p.retailer, product_url: p.product_url, image_url: p.image_url,
     category: p.category, subcategory: p.subcategory, color: p.color, material: p.material, style: p.style,
     silhouette: p.silhouette, hardware: p.hardware, closure: p.closure, size: p.size, shape: p.shape,
-    description: p.description,
+    description: p.description, price: p.price ?? null,
   }));
   return <NewProductClient known={known} aiVision={aiVisionConfig().available} />;
 }

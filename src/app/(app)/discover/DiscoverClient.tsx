@@ -5,6 +5,7 @@ import { ProductImage } from "@/components/ProductImage";
 import { ATTRIBUTE_LABELS, OPTIONS } from "@/lib/config";
 import { defaultPreferences, isKnown } from "@/lib/engine/match";
 import { parseRequest, type NlResult } from "@/lib/nlsearch";
+import { formatPrice, parsePriceInput } from "@/lib/price";
 import { rowToProduct, type WishlistRow } from "@/lib/products";
 import { ATTRIBUTES, type Attribute, type PreferenceMode, type Preferences, type Recommendation } from "@/lib/types";
 
@@ -34,6 +35,12 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
   const row = items.find((i) => i.id === itemId)!;
   const original = useMemo(() => rowToProduct(row), [row]);
   const [prefs, setPrefs] = useState<Preferences>(() => defaultPreferences(rowToProduct(row)));
+  const [budgetMode, setBudgetMode] = useState<PreferenceMode>("ignore");
+  const [budgetText, setBudgetText] = useState(() => {
+    const pr = rowToProduct(row).price;
+    return pr ? String(pr) : "";
+  });
+  const budgetMax = parsePriceInput(budgetText);
   const [includeLive, setIncludeLive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +50,10 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
 
   function pickItem(id: string) {
     setItemId(id);
-    setPrefs(defaultPreferences(rowToProduct(items.find((i) => i.id === id)!)));
+    const next = rowToProduct(items.find((i) => i.id === id)!);
+    setPrefs(defaultPreferences(next));
+    setBudgetMode("ignore");
+    setBudgetText(next.price ? String(next.price) : "");
     setData(null);
     setError(null);
   }
@@ -72,6 +82,10 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
     }
     setNlBusy(false);
     setNl(result);
+    if (result.budget) {
+      setBudgetMode(result.budget.mode);
+      setBudgetText(String(result.budget.max ?? ""));
+    }
     setPrefs((p) => {
       const next = { ...p };
       for (const a of ATTRIBUTES) {
@@ -97,7 +111,10 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
       const res = await fetch("/api/recommend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ wishlistItemId: itemId, preferences: prefs, includeLive }),
+        body: JSON.stringify({
+          wishlistItemId: itemId, preferences: prefs, includeLive,
+          budget: { mode: budgetMode, max: budgetMax },
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "Search failed");
@@ -120,7 +137,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
         product_name: p.name, retailer: p.retailer, product_url: p.product_url, image_url: p.image_url,
         category: p.category, subcategory: p.subcategory, color: p.color, material: p.material, style: p.style,
         silhouette: p.silhouette, hardware: p.hardware, closure: p.closure, size: p.size, shape: p.shape,
-        description: p.description, catalog_product_id: p.source === "catalog" ? p.id : null,
+        description: p.description, price: p.price ?? null, catalog_product_id: p.source === "catalog" ? p.id : null,
       }),
     });
     setSaved((s) => {
@@ -199,13 +216,16 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
               <div role="status" className="space-y-1 text-xs">
                 <p className="text-ink/65">{nl.source === "ai" ? "Interpreted by AI." : "Interpreted with built-in rules."}</p>
                 {nl.fallback && <p className="text-amber-800">{nl.fallback}</p>}
-                {Object.keys(nl.updates).length > 0 && (
+                {(Object.keys(nl.updates).length > 0 || nl.budget) && (
                   <p className="text-green-900">
                     Understood:{" "}
-                    {ATTRIBUTES.filter((a) => nl.updates[a]).map((a) => {
-                      const u = nl.updates[a]!;
-                      return `${ATTRIBUTE_LABELS[a]} ${u.mode === "ignore" ? "(don't care)" : `${u.value} (${u.mode === "must" ? "must-have" : "prefer"})`}`;
-                    }).join(" · ")}
+                    {[
+                      ...ATTRIBUTES.filter((a) => nl.updates[a]).map((a) => {
+                        const u = nl.updates[a]!;
+                        return `${ATTRIBUTE_LABELS[a]} ${u.mode === "ignore" ? "(don't care)" : `${u.value} (${u.mode === "must" ? "must-have" : "prefer"})`}`;
+                      }),
+                      ...(nl.budget && nl.budget.max ? [`Budget up to ${formatPrice(nl.budget.max)} (${nl.budget.mode === "must" ? "must-have" : "prefer"})`] : []),
+                    ].join(" · ")}
                   </p>
                 )}
                 {nl.notes.map((n) => <p key={n} className="text-amber-800">{n}</p>)}
@@ -241,6 +261,32 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
               );
             })}
           </ul>
+
+          <div className="space-y-1.5 border-t border-ink/10 pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="budget" className="text-sm font-medium">Budget (max price)</label>
+              <div className="relative w-28">
+                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-ink/60">$</span>
+                <input id="budget" inputMode="decimal" className="input !py-1 !pl-5 text-xs" placeholder="e.g. 200" value={budgetText}
+                  onChange={(e) => setBudgetText(e.target.value)} />
+              </div>
+            </div>
+            <div role="radiogroup" aria-label="Budget importance" className="grid grid-cols-3 gap-1 rounded-full bg-sand p-0.5">
+              {MODES.map((m) => (
+                <button key={m.mode} role="radio" aria-checked={budgetMode === m.mode} type="button" onClick={() => setBudgetMode(m.mode)}
+                  className={`rounded-full px-2 py-1 text-xs font-medium transition ${budgetMode === m.mode ? (m.mode === "must" ? "bg-clay-600 text-white" : m.mode === "prefer" ? "bg-ink text-cream" : "bg-white shadow-sm") : "text-ink/75 hover:text-ink"}`}>
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            {budgetMode !== "ignore" && budgetMax === null && (
+              <p className="text-xs text-amber-700">Enter a maximum price (numbers only), or this will be ignored.</p>
+            )}
+            {budgetMode === "must" && budgetMax !== null && (
+              <p className="text-xs text-ink/65">Products over this price, or with no known price, are excluded.</p>
+            )}
+            <p className="text-xs text-ink/65">Catalog prices are sample prices for demo products. Live prices come from Google Shopping and may have changed.</p>
+          </div>
 
           <div className="space-y-2 border-t border-ink/10 pt-4">
             <label className={`flex items-start gap-2 text-sm ${liveAvailable ? "" : "opacity-60"}`}>
@@ -327,6 +373,12 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
                         <div>
                           <h3 className="font-medium leading-snug">{rec.product.name}</h3>
                           <p className="text-sm text-ink/75">{rec.product.retailer ?? "Unknown retailer"}</p>
+                          <p className="mt-0.5 text-sm font-semibold">
+                            {rec.price !== null ? formatPrice(rec.price) : <span className="font-normal text-ink/60">Price unknown</span>}
+                            {rec.price !== null && (
+                              <span className="ml-1 text-xs font-normal text-ink/60">{rec.product.source === "serpapi" ? "(Google Shopping, may have changed)" : "(sample price)"}</span>
+                            )}
+                          </p>
                         </div>
                         <div>
                           {rec.score === null ? (
@@ -352,6 +404,11 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
                           {rec.matched.map((a) => <span key={a} className="rounded-full bg-green-100 px-2 py-0.5 text-green-900">✓ {ATTRIBUTE_LABELS[a]}</span>)}
                           {rec.differences.map((a) => <span key={a} className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">≠ {ATTRIBUTE_LABELS[a]}</span>)}
                           {rec.unknown.map((a) => <span key={a} className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-600">? {ATTRIBUTE_LABELS[a]}</span>)}
+                          {rec.budget && (
+                            <span className={`rounded-full px-2 py-0.5 ${rec.budget.status === "match" ? "bg-green-100 text-green-900" : rec.budget.status === "differ" ? "bg-amber-100 text-amber-900" : "bg-gray-100 text-gray-600"}`}>
+                              {rec.budget.status === "match" ? "✓" : rec.budget.status === "differ" ? "≠" : "?"} Budget
+                            </span>
+                          )}
                         </div>
                         <div className="mt-auto space-y-2 pt-1">
                           <div className="flex gap-2">
@@ -379,12 +436,12 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
                   );
                 })}
               </div>
-              <CompareTable original={original.name} recs={sec.list} />
+              <CompareTable original={original.name} originalPrice={original.price ?? null} recs={sec.list} />
               </div>
                 ))}
 
               <p className="text-xs text-ink/65">
-                Considered {data.considered} products. Excluded: {data.excluded.mustFail} failed a must-have, {data.excluded.unknownRequired} couldn&apos;t confirm a must-have, {data.excluded.sameProduct + data.excluded.duplicate} same/duplicate.
+                Considered {data.considered} products. Excluded: {data.excluded.mustFail} failed a must-have (including budget), {data.excluded.unknownRequired} couldn&apos;t confirm a must-have, {data.excluded.sameProduct + data.excluded.duplicate} same/duplicate.
               </p>
             </>
           )}
@@ -394,7 +451,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
   );
 }
 
-function CompareTable({ original, recs }: { original: string; recs: Rec[] }) {
+function CompareTable({ original, originalPrice, recs }: { original: string; originalPrice: number | null; recs: Rec[] }) {
   return (
     <section aria-label="Side-by-side comparison" className="card overflow-x-auto">
       <h3 className="px-5 pt-4 font-display text-lg">Side-by-side</h3>
@@ -411,6 +468,20 @@ function CompareTable({ original, recs }: { original: string; recs: Rec[] }) {
             <td className="px-5 py-2 text-ink/75">Similarity</td>
             <td className="px-3 py-2 text-ink/55">—</td>
             {recs.map((r, i) => <td key={i} className="px-3 py-2 font-semibold">{r.score === null ? "Not scored" : `${Math.round(r.score)}%`}</td>)}
+          </tr>
+          <tr className="border-t border-ink/5">
+            <td className="px-5 py-2">
+              Price
+              {recs[0]?.budget && recs[0].budget.mode !== "ignore" && (
+                <span className="ml-2 rounded-full bg-sand px-1.5 py-0.5 text-[10px] uppercase text-ink/75">{recs[0].budget.mode === "must" ? "must" : "prefer"} ≤ {formatPrice(recs[0].budget.max)}</span>
+              )}
+            </td>
+            <td className="px-3 py-2">{originalPrice !== null ? formatPrice(originalPrice) : <span className="text-ink/55">Unknown</span>}</td>
+            {recs.map((r, i) => {
+              const st = r.budget?.status;
+              const tone = st === "match" ? "bg-green-50 text-green-900" : st === "differ" ? "bg-amber-50 text-amber-900" : st === "unknown" ? "bg-gray-50 text-gray-500" : "";
+              return <td key={i} className={`px-3 py-2 ${tone}`}>{r.price !== null ? formatPrice(r.price) : "Unknown"}</td>;
+            })}
           </tr>
           {ATTRIBUTES.map((a, row) => {
             const first = recs[0].cells[row];

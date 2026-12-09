@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "@/data/catalog";
 import { SCORE_WEIGHTS } from "@/lib/config";
-import { defaultPreferences, explain, recommend, scoreCandidate, valuesMatch } from "@/lib/engine/match";
+import { budgetStatus, coverageOf, defaultPreferences, effectiveBudget, explain, recommend, scoreCandidate, valuesMatch } from "@/lib/engine/match";
 import type { Preferences, Product } from "@/lib/types";
 
 const base: Product = {
@@ -219,5 +219,68 @@ describe("defaults and catalog", () => {
       expect(r.product.material).toBe("Leather");
       expect(r.product.closure).toBe("Zipper");
     }
+  });
+});
+
+describe("budget (price preference)", () => {
+  const none: Preferences = {
+    category: { mode: "ignore", value: null }, color: { mode: "ignore", value: null }, material: { mode: "ignore", value: null },
+    style: { mode: "ignore", value: null }, silhouette: { mode: "ignore", value: null }, hardware: { mode: "ignore", value: null },
+    closure: { mode: "ignore", value: null }, size: { mode: "ignore", value: null },
+  };
+  const cheap = mk({ name: "Cheap", price: 80 });
+  const exact = mk({ name: "Exact", price: 150 });
+  const dear = mk({ name: "Dear", price: 300 });
+  const noPrice = mk({ name: "NoPrice", price: null });
+
+  it("only counts a usable budget", () => {
+    expect(effectiveBudget({ mode: "ignore", max: 100 })).toBeNull();
+    expect(effectiveBudget({ mode: "must", max: null })).toBeNull();
+    expect(effectiveBudget({ mode: "must", max: 0 })).toBeNull();
+    expect(effectiveBudget({ mode: "prefer", max: 100 })).toEqual({ mode: "prefer", max: 100 });
+  });
+
+  it("within budget matches (inclusive), over differs, no price is unknown", () => {
+    expect(budgetStatus(150, 150)).toBe("match");
+    expect(budgetStatus(150.01, 150)).toBe("differ");
+    expect(budgetStatus(null, 150)).toBe("unknown");
+  });
+
+  it("a must budget excludes over-budget and unknown-price products", () => {
+    const r = recommend(base, [cheap, exact, dear, noPrice], none, 10, { mode: "must", max: 150 });
+    expect(r.recommendations.map((x) => x.product.name).sort()).toEqual(["Cheap", "Exact"]);
+    expect(r.excluded.mustFail).toBe(1);
+    expect(r.excluded.unknownRequired).toBe(1);
+    expect(r.recommendations[0].budget?.mode).toBe("must");
+  });
+
+  it("a prefer budget scores points only for confirmed in-budget prices", () => {
+    const b = { mode: "prefer" as const, max: 150 };
+    expect(scoreCandidate(cheap, none, b)).toBe(100);
+    expect(scoreCandidate(dear, none, b)).toBe(0);
+    expect(scoreCandidate(noPrice, none, b)).toBe(0);
+    expect(coverageOf(noPrice, none, b).coverage).toMatchObject({ total: 1, confirmed: 0 });
+    expect(coverageOf(cheap, none, b).coverage).toMatchObject({ total: 1, confirmed: 1, matches: 1 });
+  });
+
+  it("ignore mode or no max changes nothing and reports no budget", () => {
+    const r = recommend(base, [cheap, dear], none, 10, { mode: "ignore", max: 10 });
+    expect(r.recommendations).toHaveLength(2);
+    expect(r.recommendations[0].budget).toBeNull();
+    expect(r.recommendations[0].price).not.toBeNull();
+  });
+
+  it("explanations mention the budget honestly", () => {
+    const r = recommend(base, [dear, noPrice], none, 10, { mode: "prefer", max: 150 });
+    const byName = Object.fromEntries(r.recommendations.map((x) => [x.product.name, x.explanation]));
+    expect(byName.Dear).toContain("$300");
+    expect(byName.NoPrice).toMatch(/price/i);
+  });
+
+  it("sample catalog prices exist for most bags, stay in range, and some are unknown", () => {
+    const priced = CATALOG.filter((p) => p.price != null);
+    expect(priced.length).toBeGreaterThan(CATALOG.length * 0.8);
+    expect(priced.length).toBeLessThan(CATALOG.length);
+    for (const p of priced) expect(p.price!).toBeGreaterThanOrEqual(25);
   });
 });

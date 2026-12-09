@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { WishlistRow } from "@/lib/products";
+import { formatPrice } from "@/lib/price";
 import { rowToProduct } from "@/lib/products";
 import { AttrChips } from "./AttrChips";
 import { ProductImage } from "./ProductImage";
@@ -30,6 +31,7 @@ export function ProductCard({
           </h3>
           <p className="text-sm text-ink/75">{[p.retailer, p.category].filter(Boolean).join(" · ") || "No retailer yet"}</p>
         </div>
+        {p.price != null && <p className="text-sm font-semibold">{formatPrice(p.price)}</p>}
         <AttrChips product={p} />
         <div className="mt-auto flex items-center justify-between pt-2 text-sm">
           <Link href={`/discover?item=${row.id}`} className="font-medium text-clay-600 hover:underline">Find similar</Link>

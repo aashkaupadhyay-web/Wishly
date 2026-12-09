@@ -35,6 +35,8 @@ export interface Product {
   catalog_product_id?: string | null;
   /** Position in Google's own result order (0 = first). Used only as a late ranking tie-breaker. */
   rank?: number;
+  /** US dollars. Null/absent means the listing states no price (unknown, never a match). */
+  price?: number | null;
 }
 
 export type PreferenceMode = "must" | "prefer" | "ignore";
@@ -46,6 +48,15 @@ export interface AttributePreference {
 }
 
 export type Preferences = Record<Attribute, AttributePreference>;
+
+/**
+ * Price is a separate preference from the eight attributes because it is a number compared with <=,
+ * not an equality match. `max` is in US dollars.
+ */
+export interface BudgetPreference {
+  mode: PreferenceMode;
+  max: number | null;
+}
 
 export type CellStatus = "match" | "differ" | "unknown";
 
@@ -74,6 +85,10 @@ export interface Recommendation {
   mustSatisfied: Attribute[];
   cells: ComparisonCell[];
   explanation: string;
+  /** The listing's price (USD) when it states one. */
+  price: number | null;
+  /** Budget outcome, or null when the user didn't set a budget. "unknown" = the listing has no price. */
+  budget: { status: CellStatus; mode: PreferenceMode; max: number } | null;
 }
 
 export interface EngineResult {

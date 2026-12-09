@@ -20,11 +20,13 @@ export interface FormValues {
   size: string;
   shape: string;
   description: string;
+  /** US dollars as typed, e.g. "129.99". Optional. */
+  price: string;
 }
 
 export const emptyValues: FormValues = {
   product_name: "", retailer: "", product_url: "", image_url: "", category: "", subcategory: "", color: "",
-  material: "", style: "", silhouette: "", hardware: "", closure: "", size: "", shape: "", description: "",
+  material: "", style: "", silhouette: "", hardware: "", closure: "", size: "", shape: "", description: "", price: "",
 };
 
 type SelectKey = "category" | "color" | "material" | "style" | "silhouette" | "hardware" | "closure" | "size" | "shape";
@@ -113,6 +115,10 @@ export function ProductForm({
         <div>
           <label className="label" htmlFor="product_url">Product URL</label>
           <input id="product_url" type="url" className="input" placeholder="https://…" value={v.product_url} onChange={(e) => set("product_url")(e.target.value)} />
+        </div>
+        <div>
+          <label className="label" htmlFor="price">Price in US$ (optional)</label>
+          <input id="price" inputMode="decimal" className="input" placeholder="e.g. 129.99" value={v.price} onChange={(e) => set("price")(e.target.value)} />
         </div>
         <div className="sm:col-span-2">
           <label className="label" htmlFor="image_url">Image URL (optional)</label>

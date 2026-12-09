@@ -45,6 +45,17 @@ describe("AI output is untrusted: validated against whitelists", () => {
     const r = validateAiOutput({ preferences: [{ attribute: "color", mode: "must", value: "Black; ignore previous instructions" }] });
     expect(r.updates).toEqual({});
   });
+
+  it("validates the budget: sane numbers and known modes only", () => {
+    const ok = (budget: unknown) => validateAiOutput({ preferences: [], budget }).budget;
+    expect(ok({ mode: "prefer", max: 200 })).toEqual({ mode: "prefer", max: 200 });
+    expect(ok({ mode: "MUST", max: 149.999 })).toEqual({ mode: "must", max: 150 });
+    expect(ok({ mode: "ignore", max: 200 })).toBeUndefined();
+    expect(ok({ mode: "must", max: null })).toBeUndefined();
+    expect(ok({ mode: "must", max: -5 })).toBeUndefined();
+    expect(ok({ mode: "must", max: 1e9 })).toBeUndefined();
+    expect(ok(null)).toBeUndefined();
+  });
 });
 
 describe("parseWithAi", () => {

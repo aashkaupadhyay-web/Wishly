@@ -53,3 +53,12 @@ Catalog bags (fully attributed) always outranked live listings, so live results 
 - Owners can now copy their share links any time under **Shared Wishlist** (user request). The token is stored in a new owner-only column, with a check constraint tying it to its hash. **Requires running `supabase/migrations/20261208000000_share_token_visible.sql` in the Supabase SQL editor** (safe to repeat). Until then the app falls back to the old behavior (link shown once) instead of breaking sharing.
 - Links created before the migration still work but show a note instead of an address. Create a new link if you need one you can copy.
 - Security tradeoff recorded in `docs/DECISIONS.md`: a database leak or backup would now expose live links.
+
+## 2026-12-09: pricing
+
+- Prices on result cards, the compare table, wishlist cards and detail pages, the save/edit form (optional) and shared wishlists.
+- **Budget preference** on Discover (max price + Must-have / Prefer / Don't care), also read from "Describe what you want" by both the rule parser and the optional Gemini parser.
+- Live Google Shopping prices are read (single USD amount only). Catalog bags got clearly labeled **sample** prices.
+- **Requires** running `supabase/migrations/20261209000000_prices.sql`, re-running `supabase/seed.sql`, and `delete from serpapi_cache;`. The app still works before that (no prices saved yet).
+- Eval gold labels changed: u04 ("under $200 black tote") now expects a prefer budget of 200 instead of an "unsupported" note; a03 expects a prefer budget of 10. The scorer counts the budget like one more attribute.
+- Reverses the original "no prices" rule; see `docs/DECISIONS.md`. Price tracking, alerts and checkout remain out of scope.

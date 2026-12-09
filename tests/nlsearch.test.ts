@@ -51,4 +51,28 @@ describe("natural-language preferences (rules, no AI)", () => {
     expect(none.notes[0]).toMatch(/couldn't find/);
     expect(parseRequest("   ").notes[0]).toMatch(/Type what/);
   });
+
+  it("reads a budget: prefer by default, must only with must wording in the same clause", () => {
+    const cases = [
+      ["under $200 black tote", "prefer", 200],
+      ["black leather tote, must be under $149.99", "must", 149.99],
+      ["a tote up to 300 dollars", "prefer", 300],
+      ["budget of $1,250 and a satchel", "prefer", 1250],
+      ["$120 or less", "prefer", 120],
+      ["black tote, leather only, under $200", "prefer", 200],
+      ["max $90, zipper", "prefer", 90],
+      ["I need a crossbody under 150 dollars", "must", 150],
+    ] as const;
+    for (const [text, mode, max] of cases) {
+      expect(parseRequest(text).budget, text).toEqual({ mode, max });
+    }
+  });
+
+  it("does not invent a budget from vague words or unrelated numbers", () => {
+    const cheap = parseRequest("cheap black tote");
+    expect(cheap.budget).toBeUndefined();
+    expect(cheap.updates.color).toEqual({ mode: "prefer", value: "Black" });
+    expect(cheap.notes.join(" ")).toMatch(/need a number/);
+    expect(parseRequest("tote for 5 days").budget).toBeUndefined();
+  });
 });

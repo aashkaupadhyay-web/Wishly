@@ -19,6 +19,9 @@ export const SCORE_WEIGHTS: Record<Attribute, number> = {
   closure: 10,
 };
 
+/** Points for staying within a "Prefer" budget (same scale as SCORE_WEIGHTS; normalised by what is preferred). */
+export const BUDGET_WEIGHT = 20;
+
 export const ATTRIBUTE_LABELS: Record<Attribute, string> = {
   category: "Bag type",
   color: "Color",

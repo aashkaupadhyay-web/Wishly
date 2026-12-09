@@ -20,6 +20,7 @@ _Last updated: 2026-11-24._
 - **AI photo reading** (`ENABLE_AI_VISION`) has never been run against the real Gemini API or real photos (covered by mocked tests only). Whether the default model accepts images on your free tier is unverified. Photo accuracy is unmeasured until 15-20 labeled photos are added to `eval/images/`. A photo can't show size or style, and leather vs vegan leather look alike, so those are deliberately not suggested. The throttle is per server instance, so it is a best-effort guard for the free quota.
 - The Gemini row of `docs/EVALUATION.md` is empty until the eval is run with a real `GEMINI_API_KEY`.
 - OCR on arbitrary user screenshots (quality varies; text only, not images; retailer is not guessed).
+- **Prices:** catalog prices are invented sample prices; live prices come from Google Shopping, may be up to 14 days stale (cache) and only a single USD amount is read. The pricing UI has not been exercised in a real browser session yet.
 - Live results confirm few attributes, so similarity scores are low by design; coverage shows why.
 - Google may return results that ignore soft query words (e.g. leather bags for a nylon search).
 - Free tiers: Supabase pauses idle projects and rate-limits auth email; Vercel Hobby is non-commercial; SerpAPI is 250 searches/month and its reset date may not match the app's UTC calendar-month counter.

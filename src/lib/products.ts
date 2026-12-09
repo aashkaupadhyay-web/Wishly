@@ -21,8 +21,16 @@ export interface WishlistRow {
   size: string | null;
   shape: string | null;
   description: string | null;
+  /** Postgres numeric: usually a number, but tolerate a numeric string. Absent before the prices migration. */
+  price?: number | string | null;
   created_at: string;
 }
+
+/** Null for anything that isn't a sensible price. */
+const toPrice = (v: unknown): number | null => {
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null;
+};
 
 export const rowToProduct = (r: WishlistRow): Product => ({
   id: r.id,
@@ -42,6 +50,7 @@ export const rowToProduct = (r: WishlistRow): Product => ({
   size: r.size,
   shape: r.shape,
   description: r.description,
+  price: toPrice(r.price),
   catalog_product_id: r.catalog_product_id,
 });
 
@@ -61,6 +70,7 @@ export const productToInput = (p: Product): ProductInput => ({
   size: p.size,
   shape: p.shape,
   description: p.description,
+  price: p.price ?? null,
   catalog_product_id: p.source === "catalog" ? (p.id ?? null) : null,
 });
 
@@ -68,8 +78,11 @@ export const productToInput = (p: Product): ProductInput => ({
 export async function loadCatalog(supabase: SupabaseClient): Promise<Product[]> {
   const { data, error } = await supabase.from("catalog_products").select("*");
   if (error || !data || data.length === 0) return CATALOG;
+  // Before the prices migration the rows have no `price` key at all: use the bundled sample price then.
+  const bundled = new Map(CATALOG.map((p) => [p.id, p.price ?? null]));
   return (data as Record<string, string | null>[]).map((r) => ({
     id: r.id as string,
+    price: "price" in r ? toPrice(r.price) : (bundled.get(r.id as string) ?? null),
     source: "catalog" as const,
     name: r.name as string,
     retailer: r.retailer,

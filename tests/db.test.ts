@@ -55,6 +55,8 @@ beforeAll(async () => {
   await db.exec(sql("migrations/20260101000100_rls_and_functions.sql"));
   await db.exec(sql("migrations/20261208000000_share_token_visible.sql"));
   await db.exec(sql("migrations/20261208000000_share_token_visible.sql")); // must be safe to run twice
+  await db.exec(sql("migrations/20261209000000_prices.sql"));
+  await db.exec(sql("migrations/20261209000000_prices.sql")); // must be safe to run twice
   await db.exec(sql("seed.sql"));
   await db.exec(`insert into auth.users (id, email) values ('${A}', 'a@example.com'), ('${B}', 'b@example.com');`);
 }, 60_000);
@@ -168,6 +170,11 @@ describe("share links", () => {
     for (const forbidden of ["id", "user_id", "owner_user_id", "email", "created_at", "wishlist_item_id", "token_hash"])
       expect(keys).not.toContain(forbidden);
     expect(JSON.stringify(rows)).not.toContain("private");
+  });
+
+  it("shared wishlists carry the price (and nothing else new)", async () => {
+    const rows = await as("service_role", null, () => q("select * from get_shared_wishlist($1)", [TOKEN_HASH]));
+    expect(Object.keys(rows[0])).toContain("price");
   });
 
   it("returns nothing for unknown tokens", async () => {

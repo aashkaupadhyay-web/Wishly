@@ -1,5 +1,6 @@
 import { extractAttributes } from "./extract";
-import { ATTRIBUTES, type Attribute, type AttributePreference, type PreferenceMode } from "./types";
+import { isValidPrice } from "./price";
+import { ATTRIBUTES, type Attribute, type AttributePreference, type BudgetPreference, type PreferenceMode } from "./types";
 
 /**
  * "Describe what you want" → preference settings. Plain rules, no AI: split into clauses,
@@ -8,7 +9,43 @@ import { ATTRIBUTES, type Attribute, type AttributePreference, type PreferenceMo
  */
 export interface NlResult {
   updates: Partial<Record<Attribute, AttributePreference>>;
+  /** A maximum price (USD) the text stated, if any. */
+  budget?: BudgetPreference;
   notes: string[];
+}
+
+const AMOUNT = String.raw`\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?`;
+const UNIT = String.raw`(?:\s*(?:dollars?|bucks|usd))?`;
+/** "under $200", "less than 150", "up to 300 dollars", "budget of $250", "max $120", "$200 or less". */
+const BUDGET_RES: RegExp[] = [
+  new RegExp(String.raw`\b(?:under|below|less than|up to|at most|no more than|not more than|within|max(?:imum)?(?: of| price)?|budget(?: is| of)?)\s*${AMOUNT}${UNIT}`, "g"),
+  new RegExp(String.raw`${AMOUNT}${UNIT}\s*(?:or less|or under|or below|and under|max(?:imum)?|tops)\b`, "g"),
+];
+const PRICE_WORDS = /\b(cheap|cheaper|affordable|inexpensive|expensive|pricey|budget[- ]friendly|low[- ]cost)\b/;
+
+/** Pulls a maximum price out of the text and returns the text with that phrase removed. */
+function extractBudget(text: string): { budget?: BudgetPreference; rest: string } {
+  let rest = text;
+  let best: { max: number; start: number; end: number } | null = null;
+  for (const re of BUDGET_RES) {
+    for (const m of text.matchAll(re)) {
+      const max = Number(`${m[1].replace(/,/g, "")}${m[2] ?? ""}`);
+      if (isValidPrice(max) && max > 0 && !best) best = { max, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length };
+      rest = rest.replace(m[0], " ");
+    }
+  }
+  if (!best) return { rest };
+  // Wording like "must" or "only" in the SAME clause as the price makes it a hard limit.
+  const delim = /[,;.!?]\s|\band\b|\bbut\b/g;
+  let from = 0;
+  let to = text.length;
+  for (const d of text.matchAll(delim)) {
+    const at = d.index ?? 0;
+    if (at < best.start) from = at + d[0].length;
+    else if (at >= best.end) { to = at; break; }
+  }
+  const mode: PreferenceMode = MUST.test(text.slice(from, to)) ? "must" : "prefer";
+  return { budget: { mode, max: best.max }, rest };
 }
 
 const MUST = /\b(must|needs?|has to|have to|required?|only|definitely|non[- ]negotiable|essential|got to)\b/;
@@ -37,10 +74,16 @@ function nlSize(clause: string): string | null {
 }
 
 export function parseRequest(input: string): NlResult {
-  const text = input.toLowerCase().replace(/\s+/g, " ").trim();
+  const full = input.toLowerCase().replace(/\s+/g, " ").trim();
   const updates: NlResult["updates"] = {};
   const notes: string[] = [];
-  if (!text) return { updates, notes: ["Type what you're looking for first."] };
+  if (!full) return { updates, notes: ["Type what you're looking for first."] };
+
+  // Price first: "$149.99" contains a "." that would otherwise split clauses, and the amount isn't an attribute.
+  const { budget, rest } = extractBudget(full);
+  const text = rest.replace(/\s+/g, " ").trim();
+  if (!budget && PRICE_WORDS.test(full))
+    notes.push('Words like "cheap" or "affordable" need a number. Try "under $150" and set a budget below.');
 
   let sawNegation = false;
   let sawRange = false;
@@ -74,7 +117,7 @@ export function parseRequest(input: string): NlResult {
   if (sawNegation)
     notes.push('Exclusions like "not leather" or "no gold hardware" aren\'t supported. Pick the value you want, or set that attribute to Don\'t care.');
   if (sawRange) notes.push('Size ranges like "medium or larger" aren\'t supported. Pick one size, or set size to Don\'t care.');
-  if (Object.keys(updates).length === 0 && notes.length === 0)
-    notes.push("I couldn't find any details I recognise (color, material, bag type, style, hardware, closure or size). Try e.g. \"black leather tote with a zipper\".");
-  return { updates, notes };
+  if (Object.keys(updates).length === 0 && !budget && notes.length === 0)
+    notes.push("I couldn't find any details I recognise (color, material, bag type, style, hardware, closure, size or a price limit). Try e.g. \"black leather tote with a zipper under $200\".");
+  return budget ? { updates, budget, notes } : { updates, notes };
 }

@@ -231,6 +231,28 @@ const ALL_ROWS: Row[] = [...ROWS, ...generateRows(GENERATED_COUNT)];
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 const uuid = (i: number) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`;
 
+// ---- SAMPLE prices (fictional, like everything in this catalog) ----------------------------------
+// Deterministic: category base x material x size x a per-retailer tier x a small per-name jitter,
+// rounded to $5. Limited listings (unconfirmed details) also show no price, so the "unknown price"
+// path is exercised by real data. These are not real prices.
+const PRICE_BASE: Record<string, number> = { Tote: 140, "Shoulder Bag": 160, Crossbody: 120, Satchel: 190, "Bucket Bag": 150, "Top-Handle": 210 };
+const PRICE_MATERIAL: Record<string, number> = { Leather: 1.9, Suede: 1.6, "Vegan Leather": 1.0, Canvas: 0.7, Nylon: 0.6 };
+const PRICE_SIZE: Record<string, number> = { Mini: 0.8, Small: 0.9, Medium: 1.0, Large: 1.15 };
+const strHash = (s: string) => {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0) / 4294967296; // 0..1
+};
+
+function samplePrice(r: Row): number | null {
+  if (r[12].startsWith("Listing with limited details")) return null;
+  const [name, retailer, category, , , material, , , , , size] = r;
+  const tier = 0.85 + strHash(retailer) * 0.5; // 0.85-1.35
+  const jitter = 0.92 + strHash(name) * 0.16; // 0.92-1.08
+  const raw = (PRICE_BASE[category] ?? 150) * (material ? (PRICE_MATERIAL[material] ?? 1.2) : 1.2) * (size ? (PRICE_SIZE[size] ?? 1) : 1) * tier * jitter;
+  return Math.max(25, Math.round(raw / 5) * 5);
+}
+
 export const CATALOG: Product[] = ALL_ROWS.map((r, i) => ({
   id: uuid(i),
   source: "catalog" as const,
@@ -249,4 +271,5 @@ export const CATALOG: Product[] = ALL_ROWS.map((r, i) => ({
   size: r[10],
   shape: r[11],
   description: r[12],
+  price: samplePrice(r),
 }));

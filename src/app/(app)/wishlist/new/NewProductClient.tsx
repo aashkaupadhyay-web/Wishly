@@ -11,7 +11,7 @@ interface Known {
   id: string; name: string; retailer: string | null; product_url: string | null; image_url: string | null;
   category: string | null; subcategory: string | null; color: string | null; material: string | null;
   style: string | null; silhouette: string | null; hardware: string | null; closure: string | null;
-  size: string | null; shape: string | null; description: string | null;
+  size: string | null; shape: string | null; description: string | null; price?: number | null;
 }
 
 /** Draws the image to a canvas. `longSide` is the target size of the longer edge (small images are upscaled). */
@@ -101,7 +101,7 @@ export function NewProductClient({ known, aiVision = false }: { known: Known[]; 
           image_url: hit.image_url ?? "", category: hit.category ?? "", subcategory: hit.subcategory ?? "",
           color: hit.color ?? "", material: hit.material ?? "", style: hit.style ?? "", silhouette: hit.silhouette ?? "",
           hardware: hit.hardware ?? "", closure: hit.closure ?? "", size: hit.size ?? "", shape: hit.shape ?? "",
-          description: hit.description ?? "",
+          description: hit.description ?? "", price: hit.price ? String(hit.price) : "",
         },
       });
     } else {

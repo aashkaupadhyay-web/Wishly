@@ -1,4 +1,5 @@
 import { ACCESSORY_WORD, BAG_WORD, extractAttributes } from "../extract";
+import { isValidPrice } from "../price";
 import type { Product } from "../types";
 import { isSafeHttpUrl } from "../validation";
 
@@ -19,12 +20,27 @@ interface SerpShoppingResult {
   thumbnail?: unknown;
   snippet?: unknown;
   extensions?: unknown;
-  // `price`, `extracted_price`, etc. are intentionally never read.
+  price?: unknown;
+  extracted_price?: unknown;
 }
 
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
-/** Normalise SerpAPI `shopping_results` into the shared Product shape. Prices are discarded. */
+/**
+ * A single US-dollar price, or null. We request gl=us, but never trust an unlabeled number: the text
+ * must contain "$" and exactly one amount (ranges like "$100 - $200" are ambiguous, so unknown).
+ * Other currencies and anything unparsable stay unknown rather than being guessed.
+ */
+export function readUsdPrice(raw: Pick<SerpShoppingResult, "price" | "extracted_price">): number | null {
+  const text = str(raw.price);
+  if (!text || !text.includes("$")) return null;
+  const amounts = [...text.matchAll(/\$\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/g)];
+  if (amounts.length !== 1) return null;
+  const n = Number(`${amounts[0][1].replace(/,/g, "")}${amounts[0][2] ? `.${amounts[0][2]}` : ""}`);
+  return isValidPrice(n) && n > 0 ? n : null;
+}
+
+/** Normalise SerpAPI `shopping_results` into the shared Product shape. */
 export function normalizeSerpResults(json: unknown): Product[] {
   const results = (json as { shopping_results?: unknown })?.shopping_results;
   if (!Array.isArray(results)) return [];
@@ -52,6 +68,7 @@ export function normalizeSerpResults(json: unknown): Product[] {
       subcategory: null,
       shape: null,
       description: [snippet, ext.trim() || null].filter(Boolean).join(" · ") || null,
+      price: readUsdPrice(raw),
       ...attrs,
     });
   }

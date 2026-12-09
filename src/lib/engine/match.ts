@@ -1,13 +1,16 @@
 import {
   ATTRIBUTE_LABELS,
+  BUDGET_WEIGHT,
   DEFAULT_RESULT_LIMIT,
   EQUIVALENCES,
   SCORE_WEIGHTS,
   UNCONFIRMABLE,
 } from "../config";
+import { formatPrice, isValidPrice } from "../price";
 import {
   ATTRIBUTES,
   type Attribute,
+  type BudgetPreference,
   type CellStatus,
   type ComparisonCell,
   type EngineResult,
@@ -79,14 +82,35 @@ function effectivePreferences(prefs: Preferences): Preferences {
   return out;
 }
 
+/** No budget unless the user chose a mode AND a usable maximum (a budget with no number can't match anything). */
+export function effectiveBudget(b: BudgetPreference | undefined | null): { mode: "must" | "prefer"; max: number } | null {
+  if (!b || b.mode === "ignore" || !isValidPrice(b.max) || b.max <= 0) return null;
+  return { mode: b.mode, max: b.max };
+}
+
+/**
+ * Within budget = "match", over = "differ". A listing with no stated price is "unknown": it earns no
+ * points and fails a must-have budget, the same rule as every other attribute.
+ */
+export function budgetStatus(price: number | null | undefined, max: number): CellStatus {
+  if (!isValidPrice(price)) return "unknown";
+  return price <= max ? "match" : "differ";
+}
+
 export interface FilterOutcome {
   passed: Product[];
   excluded: EngineResult["excluded"];
 }
 
 /** Step 1: hard filtering. Must-haves are strict and unknown never counts as a match. */
-export function hardFilter(original: Product, candidates: Product[], rawPrefs: Preferences): FilterOutcome {
+export function hardFilter(
+  original: Product,
+  candidates: Product[],
+  rawPrefs: Preferences,
+  rawBudget?: BudgetPreference,
+): FilterOutcome {
   const prefs = effectivePreferences(rawPrefs);
+  const budget = effectiveBudget(rawBudget);
   const excluded = { mustFail: 0, unknownRequired: 0, sameProduct: 0, duplicate: 0 };
   const passed: Product[] = [];
   const seenUrls = new Set<string>();
@@ -114,6 +138,11 @@ export function hardFilter(original: Product, candidates: Product[], rawPrefs: P
       }
       if (!valuesMatch(attr, p.value, c[attr])) rejected = "mustFail";
     }
+    if (!rejected && budget?.mode === "must") {
+      const s = budgetStatus(c.price, budget.max);
+      if (s === "unknown") rejected = "unknownRequired";
+      else if (s === "differ") rejected = "mustFail";
+    }
     if (rejected) {
       excluded[rejected]++;
       continue;
@@ -131,8 +160,9 @@ export function hardFilter(original: Product, candidates: Product[], rawPrefs: P
  * score = earned weight / total preferred weight * 100. Unknown earns nothing.
  * Returns null when the user prefers nothing (nothing to score).
  */
-export function scoreCandidate(candidate: Product, rawPrefs: Preferences): number | null {
+export function scoreCandidate(candidate: Product, rawPrefs: Preferences, rawBudget?: BudgetPreference): number | null {
   const prefs = effectivePreferences(rawPrefs);
+  const budget = effectiveBudget(rawBudget);
   let total = 0;
   let earned = 0;
   for (const attr of ATTRIBUTES) {
@@ -140,6 +170,10 @@ export function scoreCandidate(candidate: Product, rawPrefs: Preferences): numbe
     const w = SCORE_WEIGHTS[attr];
     total += w;
     if (valuesMatch(attr, prefs[attr].value, candidate[attr])) earned += w;
+  }
+  if (budget?.mode === "prefer") {
+    total += BUDGET_WEIGHT;
+    if (budgetStatus(candidate.price, budget.max) === "match") earned += BUDGET_WEIGHT;
   }
   if (total === 0) return null;
   return Math.round((earned / total) * 1000) / 10;
@@ -149,13 +183,26 @@ export function scoreCandidate(candidate: Product, rawPrefs: Preferences): numbe
  * Transparency companion to the score: how much of what you prefer can the listing actually confirm,
  * and of that, how much matches? (The headline score still gives unknowns zero points.)
  */
-export function coverageOf(candidate: Product, rawPrefs: Preferences) {
+export function coverageOf(candidate: Product, rawPrefs: Preferences, rawBudget?: BudgetPreference) {
   const prefs = effectivePreferences(rawPrefs);
+  const budget = effectiveBudget(rawBudget);
   let total = 0;
   let confirmed = 0;
   let matches = 0;
   let confirmedWeight = 0;
   let earned = 0;
+  if (budget?.mode === "prefer") {
+    total++;
+    const s = budgetStatus(candidate.price, budget.max);
+    if (s !== "unknown") {
+      confirmed++;
+      confirmedWeight += BUDGET_WEIGHT;
+      if (s === "match") {
+        matches++;
+        earned += BUDGET_WEIGHT;
+      }
+    }
+  }
   for (const attr of ATTRIBUTES) {
     if (prefs[attr].mode !== "prefer") continue;
     total++;
@@ -216,7 +263,7 @@ const list = (items: string[]) =>
     : `${items.slice(0, -1).join(", ")}${items.length > 2 ? "," : ""} and ${items[items.length - 1]}`;
 
 /** Deterministic explanation built only from the actual comparison cells. */
-export function explain(cells: ComparisonCell[], score: number | null): string {
+export function explain(cells: ComparisonCell[], score: number | null, budgetLine: string | null = null): string {
   const byWeight = (a: ComparisonCell, b: ComparisonCell) =>
     SCORE_WEIGHTS[b.attribute] - SCORE_WEIGHTS[a.attribute];
   const active = cells.filter((c) => c.mode !== "ignore");
@@ -243,6 +290,7 @@ export function explain(cells: ComparisonCell[], score: number | null): string {
     parts.push(
       `Not confirmed by the listing: ${list(unknowns.map((c) => ATTRIBUTE_LABELS[c.attribute].toLowerCase()))}.`,
     );
+  if (budgetLine) parts.push(budgetLine);
   if (!parts.length)
     parts.push(
       active.length === 0
@@ -253,20 +301,34 @@ export function explain(cells: ComparisonCell[], score: number | null): string {
   return parts.join(" ");
 }
 
+/** One deterministic sentence about the budget, built only from the listing's stated price. */
+function budgetSentence(price: number | null, b: { mode: "must" | "prefer"; max: number }, status: CellStatus): string {
+  const limit = formatPrice(b.max);
+  if (status === "match") return b.mode === "must" ? `It meets your ${limit} budget (${formatPrice(price!)}).` : `Within your ${limit} budget (${formatPrice(price!)}).`;
+  if (status === "differ") return `Over your ${limit} budget (${formatPrice(price!)}).`;
+  return "The listing doesn't state a price, so the budget isn't confirmed.";
+}
+
 /** The single recommendation entry point used for BOTH catalog and live candidates. */
 export function recommend(
   original: Product,
   candidates: Product[],
   prefs: Preferences,
   limit = DEFAULT_RESULT_LIMIT,
+  rawBudget?: BudgetPreference,
 ): EngineResult {
-  const { passed, excluded } = hardFilter(original, candidates, prefs);
+  const budgetPref = effectiveBudget(rawBudget);
+  const { passed, excluded } = hardFilter(original, candidates, prefs, rawBudget);
 
   const scored: Recommendation[] = passed.map((product) => {
-    const score = scoreCandidate(product, prefs);
+    const score = scoreCandidate(product, prefs, rawBudget);
     const cells = compare(original, product, prefs);
-    const { coverage, confirmedScore } = coverageOf(product, prefs);
+    const { coverage, confirmedScore } = coverageOf(product, prefs, rawBudget);
+    const price = isValidPrice(product.price) ? product.price : null;
+    const status = budgetPref ? budgetStatus(price, budgetPref.max) : null;
     return {
+      price,
+      budget: budgetPref && status ? { status, mode: budgetPref.mode, max: budgetPref.max } : null,
       product,
       score,
       confirmedScore,
@@ -276,7 +338,7 @@ export function recommend(
       differences: cells.filter((c) => c.status === "differ").map((c) => c.attribute),
       unknown: cells.filter((c) => c.status === "unknown" && c.mode !== "ignore").map((c) => c.attribute),
       mustSatisfied: cells.filter((c) => c.mustSatisfied).map((c) => c.attribute),
-      explanation: explain(cells, score),
+      explanation: explain(cells, score, budgetPref && status ? budgetSentence(price, budgetPref, status) : null),
     };
   });
 

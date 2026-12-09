@@ -22,7 +22,7 @@ Docs, read before changing behaviour:
 - **SerpAPI is optional and capped at 250 searches/month for the whole app** (not per user). The cap is enforced atomically in SQL (`reserve_serpapi_search`) and hard-coded at 250. Reserve a credit *before* calling, count failures, never retry, check cache *before* reserving. The app must work with no key / `ENABLE_SERPAPI=false`.
 - **One recommendation engine** (`src/lib/engine/match.ts`) for both catalog and live results. Never fork it.
 - **Never treat unknown as a match.** Unknown / "Other" earn no points and fail must-haves. Don't infer attributes the text doesn't state.
-- **No prices** anywhere (not read, stored or shown). No price tracking, alerts, checkout, purchasing, emails/SMS, or scraping retailer pages.
+- **Prices are display + budget only** (changed 2026-12-08 at the user's request; see `docs/DECISIONS.md`). A price may be read from Google Shopping (USD, one clean amount only), stored, shown, and used as a budget preference (max price, must / prefer / don't care) in the one engine. Unknown price never matches a budget. Catalog prices are clearly labeled SAMPLE prices. Still forbidden: price tracking/history, alerts, checkout, purchasing, emails/SMS, scraping retailer pages. `docs/REQUIREMENTS.md` ("no prices") is superseded on this point.
 - **Secrets stay server-side.** `SERPAPI_KEY` and `SUPABASE_SERVICE_ROLE_KEY` never go in client code, `NEXT_PUBLIC_*`, logs, or the repo. Don't print or paste keys.
 - **SSRF / URL safety:** only http(s) URLs, no server-side fetching of user URLs (`isSafeHttpUrl` in `src/lib/validation.ts`).
 - RLS on every user-owned table. Every API route authenticates itself (`requireUser`).

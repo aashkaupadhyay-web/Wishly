@@ -18,7 +18,7 @@ export async function POST(req: Request) {
 
   const parsed = recommendRequestSchema.safeParse(await readJson(req));
   if (!parsed.success) return jsonError("Invalid request", 422);
-  const { wishlistItemId, includeLive } = parsed.data;
+  const { wishlistItemId, includeLive, budget } = parsed.data;
   const preferences = parsed.data.preferences as Preferences;
 
   const { data: row } = await auth.supabase
@@ -61,7 +61,7 @@ export async function POST(req: Request) {
   }
 
   // ONE engine for both sources.
-  const full = recommend(original, candidates, preferences, Number.POSITIVE_INFINITY);
+  const full = recommend(original, candidates, preferences, Number.POSITIVE_INFINITY, budget);
   const top = full.recommendations.slice(0, 3);
   // Same ranking, just sliced: the best live matches that didn't make the overall top 3.
   const liveTop = full.recommendations.filter((r) => r.product.source === "serpapi" && !top.includes(r)).slice(0, 3);
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
       user_id: auth.user.id,
       wishlist_item_id: wishlistItemId,
       source: includeLive && live.count > 0 ? "catalog+live" : "catalog",
-      preferences,
+      preferences: budget ? { ...preferences, budget } : preferences,
     })
     .select("id")
     .single();
@@ -106,7 +106,9 @@ export async function POST(req: Request) {
     liveStats: {
       fetched: live.count,
       passed: livePassed,
-      hasMustHaves: Object.values(preferences).some((p) => p.mode === "must" && Boolean(p.value)),
+      hasMustHaves:
+        Object.values(preferences).some((p) => p.mode === "must" && Boolean(p.value)) ||
+        Boolean(budget && budget.mode === "must" && budget.max),
     },
     recommendations: top.map((r, i) => ({ ...r, resultId: resultIds[i] })),
     liveRecommendations: liveTop.map((r, i) => ({ ...r, resultId: resultIds[top.length + i] })),

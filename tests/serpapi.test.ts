@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { recommend } from "@/lib/engine/match";
-import { extractAttributes, normalizeSerpResults } from "@/lib/serpapi/normalize";
+import { extractAttributes, normalizeSerpResults, readUsdPrice } from "@/lib/serpapi/normalize";
 import { buildQuery } from "@/lib/serpapi/query";
 import { liveSearch, type LiveSearchDeps } from "@/lib/serpapi/search";
 import type { Preferences, Product } from "@/lib/types";
@@ -16,11 +16,25 @@ const FIXTURE = {
   ],
 };
 
+describe("readUsdPrice", () => {
+  it("accepts one USD amount and rejects everything ambiguous", () => {
+    const r = (price: unknown) => readUsdPrice({ price } as never);
+    expect(r("$120.00")).toBe(120);
+    expect(r("$1,299")).toBe(1299);
+    expect(r("$24.5")).toBe(24.5);
+    expect(r("$20 - $40")).toBeNull();
+    expect(r("€50")).toBeNull();
+    expect(r("120")).toBeNull();
+    expect(r("$0")).toBeNull();
+    expect(r(undefined)).toBeNull();
+  });
+});
+
 describe("normalization", () => {
   const out = normalizeSerpResults(FIXTURE);
-  it("maps results to the shared product shape and drops prices and unsafe links", () => {
+  it("maps results to the shared product shape, keeps only clean USD prices and drops unsafe links", () => {
     expect(out).toHaveLength(4);
-    expect(JSON.stringify(out)).not.toMatch(/120|price/i);
+    expect(out.map((p) => p.price)).toEqual([120, 20, null, null]);
     expect(out[0]).toMatchObject({ source: "serpapi", retailer: "ExampleShop", product_url: "https://shop.example/a", image_url: "https://img.example/a.jpg" });
   });
   it("extracts only explicitly supported attributes", () => {

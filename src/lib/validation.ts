@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_PRICE, parsePriceInput } from "./price";
 import { ATTRIBUTES } from "./types";
 
 /**
@@ -63,6 +64,18 @@ const optImage = z
     "Image must be an http(s) URL or an uploaded image",
   );
 
+/** Optional USD price typed by the user: a number or text like "$1,299.50". Blank means unknown. */
+const optPrice = z
+  .union([z.number(), z.string()])
+  .optional()
+  .nullable()
+  .transform((v, ctx) => {
+    if (v === null || v === undefined || (typeof v === "string" && v.trim() === "")) return null;
+    const n = parsePriceInput(v);
+    if (n === null) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Price must be a number between 0 and ${MAX_PRICE.toLocaleString("en-US")}` });
+    return n;
+  });
+
 export const productInputSchema = z.object({
   product_name: z.string().trim().min(1, "Product name is required").max(200),
   retailer: optText(120),
@@ -79,6 +92,7 @@ export const productInputSchema = z.object({
   size: optText(40),
   shape: optText(40),
   description: optText(1000),
+  price: optPrice,
   catalog_product_id: z.string().uuid().optional().nullable(),
 });
 
@@ -89,9 +103,15 @@ const prefSchema = z.object({
   value: z.string().trim().max(60).nullable(),
 });
 
+const budgetSchema = z.object({
+  mode: z.enum(["must", "prefer", "ignore"]),
+  max: z.number().finite().min(0).max(MAX_PRICE).nullable(),
+});
+
 export const recommendRequestSchema = z.object({
   wishlistItemId: z.string().uuid(),
   includeLive: z.boolean().default(false),
+  budget: budgetSchema.optional(),
   preferences: z.object(
     Object.fromEntries(ATTRIBUTES.map((a) => [a, prefSchema])) as Record<(typeof ATTRIBUTES)[number], typeof prefSchema>,
   ),

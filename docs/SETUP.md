@@ -9,7 +9,8 @@ Never paste real keys into chat, issues, commits or screenshots. `.env.local` is
    1. `supabase/migrations/20260101000000_schema.sql`
    2. `supabase/migrations/20260101000100_rls_and_functions.sql`
    3. `supabase/migrations/20261208000000_share_token_visible.sql` (lets owners re-display share links; safe to repeat; on an existing project run just this one)
-   4. `supabase/seed.sql` (150 catalog rows; idempotent, so re-running it after the catalog grows adds the new rows and leaves existing ids untouched; regenerate with `npm run seed:sql`).
+   4. `supabase/migrations/20261209000000_prices.sql` (adds the price columns; safe to repeat; on an existing project run it, then re-run `seed.sql` so catalog prices load, then `delete from serpapi_cache;` so cached live results gain prices)
+   5. `supabase/seed.sql` (150 catalog rows; idempotent, so re-running it after the catalog grows adds the new rows and leaves existing ids untouched; regenerate with `npm run seed:sql`).
 3. **Authentication, Sign In / Providers, User Signups:**
    - Email provider on.
    - **Confirm email: off** for demos (Supabase's built-in email sender is limited to a handful of emails/hour on the free plan; "email rate limit exceeded" means you hit it). If on, add custom SMTP (Resend/Brevo free tiers) for real users.

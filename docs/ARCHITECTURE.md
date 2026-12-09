@@ -43,7 +43,7 @@ SQL functions (service role only): `reserve_serpapi_search(limit)` (atomic guard
 
 ## Live search (`src/lib/serpapi`)
 
-`buildQuery` (short query; soft style words and prefer-only closure omitted) -> `liveSearch` (cache check -> atomic reserve -> one fetch, 20 s timeout, no retry) -> `normalizeSerpResults` (drops accessories/non-bags, discards prices, keeps Google's rank, extracts attributes via `src/lib/extract.ts`). Failures return a status plus a short non-secret `detail`.
+`buildQuery` (short query; soft style words and prefer-only closure omitted) -> `liveSearch` (cache check -> atomic reserve -> one fetch, 20 s timeout, no retry) -> `normalizeSerpResults` (drops accessories/non-bags, keeps one clean USD price (`readUsdPrice`; ranges and other currencies become unknown), keeps Google's rank, extracts attributes via `src/lib/extract.ts`). Failures return a status plus a short non-secret `detail`.
 
 ## Screenshots
 

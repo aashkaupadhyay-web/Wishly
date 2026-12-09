@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AttrChips } from "@/components/AttrChips";
 import { ProductImage } from "@/components/ProductImage";
 import type { FormValues } from "@/components/ProductForm";
+import { formatPrice } from "@/lib/price";
 import { rowToProduct, type WishlistRow } from "@/lib/products";
 import { createClient } from "@/lib/supabase/server";
 import { DeleteButton } from "./DeleteButton";
@@ -23,7 +24,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     image_url: row.image_url ?? "", category: row.category ?? "", subcategory: row.subcategory ?? "",
     color: row.color ?? "", material: row.material ?? "", style: row.style ?? "", silhouette: row.silhouette ?? "",
     hardware: row.hardware ?? "", closure: row.closure ?? "", size: row.size ?? "", shape: row.shape ?? "",
-    description: row.description ?? "",
+    description: row.description ?? "", price: p.price ? String(p.price) : "",
   };
 
   return (
@@ -35,6 +36,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           <div>
             <h1 className="font-display text-3xl">{p.name}</h1>
             <p className="text-ink/75">{[p.retailer, p.category, p.subcategory].filter(Boolean).join(" · ")}</p>
+            {p.price != null && <p className="mt-1 text-lg font-semibold">{formatPrice(p.price)}</p>}
           </div>
           <AttrChips product={p} max={8} />
           {p.description && <p className="text-sm text-ink/80">{p.description}</p>}

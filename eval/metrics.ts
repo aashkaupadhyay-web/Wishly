@@ -6,6 +6,8 @@ import type { TitleCase } from "./title-cases";
 
 export interface ParserPrediction {
   updates: Partial<Record<Attribute, { mode: PreferenceMode; value: string | null }>>;
+  /** Budget (max price) the parser read, if any. Scored like one more attribute. */
+  budget?: { mode: PreferenceMode; max: number | null };
   notes: string[];
 }
 
@@ -30,6 +32,10 @@ const triple = (a: Attribute, p: { mode: PreferenceMode; value: string | null })
 export function scoreParserCase(c: ParserCase, pred: ParserPrediction): ParserCaseScore {
   const gold = new Map(Object.entries(c.expected).map(([a, p]) => [a as Attribute, triple(a as Attribute, p)]));
   const got = new Map(Object.entries(pred.updates).map(([a, p]) => [a as Attribute, triple(a as Attribute, p!)]));
+  // The budget is scored as one more "attribute" so a missed or invented price limit counts like any other error.
+  const BUDGET = "budget" as Attribute;
+  if (c.budget) gold.set(BUDGET, `budget|${c.budget.mode}|${c.budget.max}`);
+  if (pred.budget && pred.budget.max) got.set(BUDGET, `budget|${pred.budget.mode}|${pred.budget.max}`);
   let tp = 0;
   const invented: Attribute[] = [];
   const wrong: Attribute[] = [];

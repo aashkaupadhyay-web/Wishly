@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AttrChips } from "@/components/AttrChips";
 import { ProductImage } from "@/components/ProductImage";
+import { formatPrice } from "@/lib/price";
 import { TOKEN_RE } from "@/lib/share";
 import { hashToken } from "@/lib/share-server";
 import { createAdminClient, hasServiceRole } from "@/lib/supabase/admin";
@@ -16,7 +17,7 @@ interface SharedItem {
   product_name: string; retailer: string | null; product_url: string | null; image_url: string | null;
   category: string | null; subcategory: string | null; color: string | null; material: string | null;
   style: string | null; silhouette: string | null; hardware: string | null; closure: string | null;
-  size: string | null; shape: string | null; description: string | null;
+  size: string | null; shape: string | null; description: string | null; price?: number | string | null;
 }
 
 async function load(token: string): Promise<SharedItem[] | null> {
@@ -55,6 +56,7 @@ export default async function SharedPage({ params }: { params: Promise<{ token: 
             <div className="flex flex-1 flex-col gap-2 p-4">
               <h2 className="font-medium leading-snug">{i.product_name}</h2>
               <p className="text-sm text-ink/75">{[i.retailer, i.category].filter(Boolean).join(" · ")}</p>
+              {i.price != null && Number.isFinite(Number(i.price)) && <p className="text-sm font-semibold">{formatPrice(Number(i.price))}</p>}
               <AttrChips product={{ color: i.color, material: i.material, style: i.style, hardware: i.hardware, closure: i.closure, size: i.size }} max={6} />
               {i.product_url && (
                 <a href={i.product_url} target="_blank" rel="noopener noreferrer nofollow" className="mt-auto pt-2 text-sm font-medium text-clay-600 hover:underline">View original ↗</a>

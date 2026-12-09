@@ -18,12 +18,15 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? "Invalid input", 422);
 
   // RLS also restricts this to the caller's own rows; the explicit filter keeps intent obvious.
-  const { data, error } = await auth.supabase
-    .from("wishlist_items")
-    .update(parsed.data)
-    .eq("id", id.data)
-    .eq("user_id", auth.user.id)
-    .select("id");
+  const update = (values: Record<string, unknown>) =>
+    auth.supabase.from("wishlist_items").update(values).eq("id", id.data).eq("user_id", auth.user.id).select("id");
+  let { data, error } = await update(parsed.data);
+  if (error && /price/i.test(error.message)) {
+    // The prices migration isn't applied yet: save the rest instead of failing the edit.
+    const { price: _unused, ...withoutPrice } = parsed.data;
+    void _unused;
+    ({ data, error } = await update(withoutPrice));
+  }
   if (error) return jsonError("Could not update product", 500);
   if (!data?.length) return jsonError("Not found", 404);
   return NextResponse.json({ ok: true });
