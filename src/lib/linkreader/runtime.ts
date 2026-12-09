@@ -1,4 +1,5 @@
 import "server-only";
+import { linkReaderOn } from "./flag";
 
-/** Opt-in: the server only fetches pages when ENABLE_LINK_READER=true. Off = address words only. */
-export const linkReaderEnabled = () => process.env.ENABLE_LINK_READER === "true";
+/** On by default; set ENABLE_LINK_READER=false to switch the server's page fetching off (address words only). */
+export const linkReaderEnabled = () => linkReaderOn(process.env.ENABLE_LINK_READER);

@@ -245,6 +245,14 @@ describe("readPage: only what the page itself states", () => {
   });
 });
 
+describe("link reader on/off switch", () => {
+  it("is on by default and only off when explicitly disabled", async () => {
+    const { linkReaderOn } = await import("@/lib/linkreader/flag");
+    for (const v of [undefined, "", "true", "TRUE", "1", "yes", "anything"]) expect(linkReaderOn(v), String(v)).toBe(true);
+    for (const v of ["false", "FALSE", " false ", "0", "off", "no"]) expect(linkReaderOn(v), v).toBe(false);
+  });
+});
+
 describe("mergeAttributes", () => {
   it("prefers the page and fills gaps from the address", () => {
     const merged = mergeAttributes({ color: "Black", material: null }, { color: "Brown", material: "Suede", category: "Tote" });
