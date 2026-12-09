@@ -8,28 +8,30 @@ type Rule = [RegExp, string];
 const CATEGORY: Rule[] = [
   [/\btotes?\b/i, "Tote"],
   [/\b(shoulder\s+bags?|hobo|baguette)\b/i, "Shoulder Bag"],
-  [/\b(cross[\s-]?body|messenger|camera\s+bag)\b/i, "Crossbody"],
+  [/\b(cross[\s-]?body|crossover|messenger|camera\s+bag)\b/i, "Crossbody"],
   [/\bsatchels?\b/i, "Satchel"],
   [/\bbucket(\s+bags?)?\b/i, "Bucket Bag"],
   [/\btop[\s-]?handle\b/i, "Top-Handle"],
 ];
 const COLOR: Rule[] = [
-  [/\b(black|jet black|onyx|noir)\b/i, "Black"],
-  [/\b(brown|chocolate|espresso|cognac|chestnut|mocha)\b/i, "Brown"],
+  [/\b(black|jet black|onyx|noir|ebony)\b/i, "Black"],
+  [/\b(brown|chocolate|espresso|cognac|chestnut|mocha|walnut|cocoa|coffee|tobacco)\b/i, "Brown"],
   [/\b(tan|camel|caramel)\b/i, "Tan"],
   [/\b(white|ivory|off[\s-]white)\b/i, "White"],
-  [/\b(beige|cream|taupe|sand)\b/i, "Beige"],
-  [/\b(red|burgundy|cherry)\b/i, "Red"],
-  [/\b(blue|navy|denim|jeans|cobalt)\b/i, "Blue"],
-  [/\b(green|olive|sage|emerald)\b/i, "Green"],
-  [/\b(gr[ae]y|charcoal)\b/i, "Gray"],
-  [/\b(pink|blush)\b/i, "Pink"],
+  [/\b(beige|cream|taupe|sand|oatmeal|nude)\b/i, "Beige"],
+  [/\b(red|burgundy|cherry|crimson|scarlet|maroon|oxblood)\b/i, "Red"],
+  [/\b(blue|navy|denim|jeans|cobalt|sapphire|indigo)\b/i, "Blue"],
+  [/\b(green|olive|sage|emerald|moss)\b/i, "Green"],
+  [/\b(gr[ae]y|charcoal|slate|graphite)\b/i, "Gray"],
+  [/\b(pink|blush|fuchsia)\b/i, "Pink"],
 ];
 const MATERIAL: Rule[] = [
-  [/\b(vegan|faux|pu)[\s-]leather\b/i, "Vegan Leather"],
+  [/\b(vegan|faux|pu|synthetic|imitation|artificial|man[\s-]?made)[\s-]leather\b|\b(pleather|leatherette)\b/i, "Vegan Leather"],
+  // Leather by another name. "faux cowhide" is not leather.
+  [/(?<!\b(?:faux|vegan|fake|synthetic)[\s-])\b(cowhide|lambskin|calfskin|sheepskin)\b/i, "Leather"],
   // Plain "leather" must not fire on "vegan/faux/PU leather".
   // "leather-look" / "leather-like" imitate leather, so they don't state real leather.
-  [/(?<!\b(?:vegan|faux|pu)[\s-])\bleather\b(?![\s-]*(?:look|like)\b)/i, "Leather"],
+  [/(?<!\b(?:vegan|faux|pu|synthetic|imitation|artificial|man[\s-]?made)[\s-])\bleather\b(?![\s-]*(?:look|like)\b)/i, "Leather"],
   // "faux suede" is not suede.
   [/(?<!\b(?:faux|vegan)[\s-])\bsuede\b/i, "Suede"],
   [/\bcanvas\b/i, "Canvas"],
@@ -51,9 +53,9 @@ const SILHOUETTE: Rule[] = [
 ];
 const HARDWARE: Rule[] = [
   // "rose gold" is a different finish from Gold.
-  [/(?<!\brose[\s-])\bgold[\s-]?(tone\b|hardware\b)/i, "Gold"],
-  [/\bsilver[\s-]?(tone\b|hardware\b)/i, "Silver"],
-  [/\bbrass\s+hardware\b/i, "Brass"],
+  [/(?<!\brose[\s-])\b(?:gold|golden)[\s-]?(tone\b|hardware\b|plated\b)/i, "Gold"],
+  [/\bsilver[\s-]?(tone\b|hardware\b|plated\b)/i, "Silver"],
+  [/\bbrass(\s+hardware\b|[\s-]?tone\b)/i, "Brass"],
   [/\bblack\s+hardware\b/i, "Black"],
 ];
 const CLOSURE: Rule[] = [

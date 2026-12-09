@@ -67,4 +67,10 @@ export const TITLE_CASES: TitleCase[] = [
   { id: "t38", title: "Women Tote Handbags Top Handle Satchel Shoulder Bags Hobo", gold: g({}), trap: "Keyword stuffing; every category is mentioned, so none is stated" },
   { id: "t39", title: "Medium Black Leather Tote Bag", gold: g({ category: "Tote", color: "Black", material: "Leather", size: "Medium" }) },
   { id: "t40", title: "Slim Zip-Around Wallet Crossbody Phone Bag Blue Vegan Leather", gold: g({ category: "Crossbody", color: "Blue", material: "Vegan Leather", closure: "Zipper" }) },
+  { id: "t41", title: "Women's Cowhide Satchel Bag Chestnut Brown Gold Plated Hardware", gold: g({ category: "Satchel", color: "Brown", material: "Leather", hardware: "Gold" }) },
+  { id: "t42", title: "Lambskin Crossover Bag Oxblood Zip Top", gold: g({ category: "Crossbody", color: "Red", material: "Leather", closure: "Zipper" }) },
+  { id: "t43", title: "Pleather Tote Bag Slate Gray Women", gold: g({ category: "Tote", color: "Gray", material: "Vegan Leather" }) },
+  { id: "t44", title: "Synthetic Leather Bucket Bag Fuchsia Pink", gold: g({ category: "Bucket Bag", color: "Pink", material: "Vegan Leather" }), trap: "'Synthetic leather' is not real leather" },
+  { id: "t45", title: "Faux Cowhide Print Tote Bag Black", gold: g({ category: "Tote", color: "Black" }), trap: "'Faux cowhide' is not leather" },
+  { id: "t46", title: "Hobo Bag Moss Green Brass Tone Hardware Zipper", gold: g({ category: "Shoulder Bag", color: "Green", hardware: "Brass", closure: "Zipper" }) },
 ];

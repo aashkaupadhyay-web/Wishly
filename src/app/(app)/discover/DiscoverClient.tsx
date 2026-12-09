@@ -396,7 +396,14 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
                           <p className="rounded-lg bg-sand/70 px-2.5 py-1.5 text-xs text-ink/80">
                             <strong>{rec.coverage.confirmed} of {rec.coverage.total}</strong> preferred details confirmed
                             {rec.coverage.confirmed > 0 && <> · <strong>{rec.coverage.matches} of {rec.coverage.confirmed}</strong> match</>}
-                            {rec.coverage.confirmed < rec.coverage.total && <span className="block text-ink/65">The score gives unconfirmed details no points.</span>}
+                            {rec.coverage.confirmed < rec.coverage.total && (
+                              <span className="block text-ink/65">
+                                The score gives unconfirmed details no points.
+                                {rec.confirmedScore !== null && rec.score !== null && rec.confirmedScore > rec.score && (
+                                  <> On the details we could confirm, it matches <strong>{Math.round(rec.confirmedScore)}%</strong>.</>
+                                )}
+                              </span>
+                            )}
                           </p>
                         )}
                         <p className="text-sm text-ink/80">{rec.explanation}</p>

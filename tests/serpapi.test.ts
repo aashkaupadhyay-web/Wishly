@@ -91,6 +91,17 @@ describe("query builder", () => {
     const soft = { ...prefs, style: { mode: "prefer", value: "Minimalist" }, silhouette: { mode: "ignore", value: null }, closure: { mode: "prefer", value: "Zipper" } } as Preferences;
     expect(buildQuery(original, soft)).toBe("black leather tote handbag");
   });
+  it("when the query is too long, drops optional words before must-haves", () => {
+    const long = {
+      ...prefs,
+      category: { mode: "prefer", value: "Bucket Bag" }, color: { mode: "prefer", value: "Black" },
+      closure: { mode: "must", value: "Magnetic Snap" }, hardware: { mode: "must", value: "Gold" },
+      size: { mode: "must", value: "Medium" }, style: { mode: "prefer", value: "Structured" },
+    } as Preferences;
+    const words = buildQuery(original, long).split(" ");
+    expect(words.length).toBeLessThanOrEqual(9);
+    for (const w of ["magnetic", "snap", "gold", "medium", "handbag"]) expect(words).toContain(w);
+  });
   it("leaves out ignored attributes", () => {
     expect(buildQuery(original, { ...prefs, color: { mode: "ignore", value: null } })).not.toContain("black");
   });

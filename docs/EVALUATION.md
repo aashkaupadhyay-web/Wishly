@@ -10,12 +10,10 @@ A setting counts as correct only if attribute, mode (must / prefer / don't care)
 
 | Parser | Cases | Precision | Recall | F1 | Exact-match cases | Invented | Note recall | Exact by group |
 |---|---|---|---|---|---|---|---|---|
-| Rules (baseline) | 50 | 100.0% | 92.5% | 96.1% | 86.0% | 0 | 85.7% | basic 10/10, modes 9/9, synonyms 7/9, multi 5/6, unsupported 7/8, adversarial 3/3, noisy 2/5 |
+| Rules (baseline) | 50 | 100.0% | 94.0% | 96.9% | 90.0% | 0 | 85.7% | basic 10/10, modes 9/9, synonyms 9/9, multi 5/6, unsupported 7/8, adversarial 3/3, noisy 2/5 |
 
 **Rules: cases not fully right**
 
-- `s03` (synonyms) "cognac cowhide satchel": missed 1
-- `s04` (synonyms) "ivory bag in lambskin": missed 1
 - `x06` (multi) "minimalist white leather shoulder bag, no hardware preference": missed 1
 - `u02` (unsupported) "black tote without gold hardware": missed 2
 - `u05` (unsupported) "a Coach crossbody in brown": no note for unsupported request
@@ -23,13 +21,13 @@ A setting counts as correct only if attribute, mode (must / prefer / don't care)
 - `n03` (noisy) "lether crossbody in brwon": missed 2
 - `n04` (noisy) "I prefer vegan leather over real leather": missed 1
 
-## 2. Reading attributes from live listing titles, rules only (40 titles, 135 stated attributes)
+## 2. Reading attributes from live listing titles, rules only (46 titles, 155 stated attributes)
 
 "Recall" = share of attributes the title really states that were read correctly. "Precision" = of the attributes asserted, the share that were right. "Wrong" = a different value than the title states. "Invented" = a value for an attribute the title doesn't state. This is the baseline any future AI reading of listings would have to beat.
 
 | Method | Correct / stated | Recall | Precision | Wrong | Invented |
 |---|---|---|---|---|---|
-| Rules only (today) | 127/135 | 94.1% | 100.0% | 0 | 0 |
+| Rules only (today) | 148/155 | 95.5% | 100.0% | 0 | 0 |
 
 **Wrong or invented**
 
@@ -41,7 +39,7 @@ No `eval/images/labels.json` yet. Add 15-20 of your own bag photos and labels (s
 
 ## Caveats
 
-- Small hand-labeled sets (50 and 40); they find failure modes, they don't estimate real-world accuracy.
+- Small hand-labeled sets (50 and 46); they find failure modes, they don't estimate real-world accuracy.
 - The first drafts of the labels were written by Claude and must be reviewed by the team; labels are judgments (e.g. whether "cowhide" states Leather).
 - The titles are realistic but written for this test, not sampled from live Google Shopping.
 - Gemini output is nondeterministic across model versions; one run at temperature 0 is reported.

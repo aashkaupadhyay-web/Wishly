@@ -62,3 +62,10 @@ Catalog bags (fully attributed) always outranked live listings, so live results 
 - **Requires** running `supabase/migrations/20261209000000_prices.sql`, re-running `supabase/seed.sql`, and `delete from serpapi_cache;`. The app still works before that (no prices saved yet).
 - Eval gold labels changed: u04 ("under $200 black tote") now expects a prefer budget of 200 instead of an "unsupported" note; a03 expects a prefer budget of 10. The scorer counts the budget like one more attribute.
 - Reverses the original "no prices" rule; see `docs/DECISIONS.md`. Price tracking, alerts and checkout remain out of scope.
+
+## 2026-12-09: listing accuracy (free changes)
+
+- Wider title vocabulary in `src/lib/extract.ts`: more color names (oxblood, slate, fuchsia, moss...), leather by another name (cowhide, lambskin, calfskin), synthetic leather wording (pleather, leatherette, "synthetic leather" is Vegan Leather, never Leather), gold/silver-plated and brass-tone hardware, "crossover" bags. Traps added to the gold titles (faux cowhide, synthetic leather); gold set is now 46 titles.
+- Live query: when too long, optional words are dropped before must-haves (previously the last words were cut, which could be a must-have size or closure).
+- Result cards: when some preferred details are unconfirmed, the card also shows the match rate on the confirmed details (only when it is higher than the headline score). The headline score is unchanged: unconfirmed still earns nothing.
+- Not done: dropping live results that contradict a preference (the engine already excludes must-have conflicts and scores prefer conflicts lower); real-title labeling needs exported `serpapi_cache` rows.
