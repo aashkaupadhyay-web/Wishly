@@ -83,7 +83,7 @@ export function NewProductClient({ known, aiVision = false }: { known: Known[]; 
 
   // Screenshot flow
   const [shot, setShot] = useState<Shot | null>(null);
-  const [retain, setRetain] = useState(false);
+  const [retain, setRetain] = useState(true);
   const runId = useRef(0);
 
   function lookup(e: React.FormEvent) {
@@ -258,7 +258,7 @@ export function NewProductClient({ known, aiVision = false }: { known: Known[]; 
                 <img src={shot.src} alt="Your screenshot" className="w-full rounded-xl border border-ink/10" />
                 <label className="flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-1 accent-clay-600" checked={retain} onChange={(e) => setRetain(e.target.checked)} />
-                  <span>Keep this image with the saved product <span className="block text-xs text-ink/65">Off by default. If unchecked, the screenshot is discarded.</span></span>
+                  <span>Keep this image with the saved product <span className="block text-xs text-ink/65">Saved by default so the product shows your picture. Uncheck to discard the screenshot.</span></span>
                 </label>
                 {aiVision && shot.phase === "ready" && (
                   <div className="space-y-1.5 rounded-xl border border-ink/10 p-3">

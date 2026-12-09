@@ -47,7 +47,7 @@ SQL functions (service role only): `reserve_serpapi_search(limit)` (atomic guard
 
 ## Screenshots
 
-Chosen in the browser, rasterised on a canvas, OCR'd with Tesseract.js (engine downloaded from a CDN on first use), then `extractAttributes` + `guessName` pre-fill the form. The image is not uploaded by default. If `ENABLE_AI_VISION` is on, an optional "Read photo with AI" button downsizes the image in the browser and POSTs it to `/api/read-image`, which validates the payload (type, size, magic bytes), calls Gemini vision once, keeps only whitelisted "clear" answers for the attributes a photo can show, and returns them; `ProductForm` applies them to empty fields only. Nothing is stored or logged. The image is only kept (as a downscaled data URL in `image_url`) if the user opts in.
+Chosen in the browser, rasterised on a canvas, OCR'd with Tesseract.js (engine downloaded from a CDN on first use), then `extractAttributes` + `guessName` pre-fill the form. The image is not uploaded by default. If `ENABLE_AI_VISION` is on, an optional "Read photo with AI" button downsizes the image in the browser and POSTs it to `/api/read-image`, which validates the payload (type, size, magic bytes), calls Gemini vision once, keeps only whitelisted "clear" answers for the attributes a photo can show, and returns them; `ProductForm` applies them to empty fields only. Nothing is stored or logged. The image is kept by default (changed 2026-12-09, user request) as a downscaled data URL in `image_url`; the user can uncheck "Keep this image" to discard it.
 
 ## Sharing
 
