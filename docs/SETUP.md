@@ -50,7 +50,7 @@ Never paste real keys into chat, issues, commits or screenshots. `.env.local` is
 4. Turn live search off for everyone with `ENABLE_SERPAPI=false` and a redeploy.
 5. The 250 pool is shared by all users including guests. Each *new* query costs 1 credit; repeats are cached 14 days. Clear the cache with `delete from serpapi_cache;`.
 
-## 4b. AI parsing for "Describe what you want" (optional, Gemini free tier)
+## 4b. AI parsing for "Describe changes to your preferences" (optional, Gemini free tier)
 
 1. Create a free API key in Google AI Studio (no card). Keep it secret; never paste it in chat.
 2. In Vercel add `GEMINI_API_KEY` (Sensitive) and `ENABLE_AI_PARSE=true`, then redeploy. For the optional "Read photo with AI" button on the save-a-product page, also set `ENABLE_AI_VISION=true` (same key; the model must accept images, and the default does). The image goes to Google only when the user clicks that button and is never stored. To measure the AI features, run `$env:GEMINI_API_KEY="..."; npm.cmd run eval` locally and read `docs/EVALUATION.md` (photo scoring needs your own labeled photos in `eval/images/`). Optionally set `GEMINI_MODEL` (default `gemini-3.5-flash-lite`). Google renames and retires models and free-tier availability varies, so if you see "AI unavailable (AI HTTP 404/403/429)" under the box, check the model list and your quota in AI Studio and change `GEMINI_MODEL`.

@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   const auth = await requireUser();
   if ("error" in auth) return auth.error;
   const parsed = schema.safeParse(await readJson(req));
-  if (!parsed.success) return jsonError("Describe what you want in up to 300 characters", 422);
+  if (!parsed.success) return jsonError("Describe your changes in up to 300 characters", 422);
   const { text } = parsed.data;
 
   const rules = parseRequest(text);

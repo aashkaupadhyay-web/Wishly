@@ -202,9 +202,9 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
             </p>
           </div>
           <form onSubmit={applyDescription} className="space-y-2 rounded-xl bg-sand/60 p-3">
-            <label htmlFor="nl" className="label">Describe what you want (optional)</label>
+            <label htmlFor="nl" className="label">Describe changes to your preferences (optional)</label>
             <div className="flex gap-2">
-              <input id="nl" className="input" maxLength={300} placeholder="e.g. black leather tote, must have a zipper" value={nlText} onChange={(e) => setNlText(e.target.value)} />
+              <input id="nl" className="input" maxLength={300} placeholder="e.g. make it brown suede, must have a zipper, under $200" value={nlText} onChange={(e) => setNlText(e.target.value)} />
               <button className="btn-ghost shrink-0 !px-3" disabled={!nlText.trim() || nlBusy}>{nlBusy ? "…" : "Apply"}</button>
             </div>
             <p className="text-xs text-ink/65">
