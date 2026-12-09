@@ -4,7 +4,9 @@ import { useRef, useState } from "react";
 import { emptyValues, ProductForm, type FormValues } from "@/components/ProductForm";
 import { ATTRIBUTE_LABELS } from "@/lib/config";
 import { normalizeUrl } from "@/lib/engine/match";
+import { describedProduct } from "@/lib/describe";
 import { extractAttributes, guessName } from "@/lib/extract";
+import { parseRequest, type NlResult } from "@/lib/nlsearch";
 import { isSafeHttpUrl } from "@/lib/validation";
 
 interface Known {
@@ -73,8 +75,19 @@ async function shrinkForAi(src: string): Promise<string> {
   throw new Error("That image is too large to send.");
 }
 
-export function NewProductClient({ known, aiVision = false }: { known: Known[]; aiVision?: boolean }) {
-  const [tab, setTab] = useState<"url" | "screenshot">("url");
+type TextResult = NlResult & { source?: "ai" | "rules"; fallback?: string | null };
+
+const TAB_LABELS = { url: "Paste a link", screenshot: "Upload a screenshot", text: "Describe it" } as const;
+
+export function NewProductClient({ known, aiVision = false, aiParse = false }: { known: Known[]; aiVision?: boolean; aiParse?: boolean }) {
+  const [tab, setTab] = useState<keyof typeof TAB_LABELS>("url");
+
+  // "Describe it" flow: typed text -> same interpreter as Discover (AI if enabled, otherwise built-in rules)
+  const [desc, setDesc] = useState("");
+  const [descBusy, setDescBusy] = useState(false);
+  const [descStage, setDescStage] = useState<{
+    initial: FormValues; filled: string[]; source: "ai" | "rules"; fallback: string | null; notes: string[]; text: string; n: number;
+  } | null>(null);
 
   // URL flow
   const [url, setUrl] = useState("");
@@ -109,6 +122,42 @@ export function NewProductClient({ known, aiVision = false }: { known: Known[]; 
       try { host = new URL(trimmed).hostname.replace(/^www\./, ""); } catch { /* validated above */ }
       setUrlStage({ recognised: false, catalogId: null, initial: { ...emptyValues, product_url: trimmed, retailer: host } });
     }
+  }
+
+  async function interpretText(e: React.FormEvent) {
+    e.preventDefault();
+    const text = desc.trim();
+    if (!text) return;
+    setDescBusy(true);
+    let result: TextResult;
+    try {
+      const res = await fetch("/api/parse-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (!res.ok) throw new Error("request failed");
+      result = await res.json();
+    } catch {
+      result = { ...parseRequest(text), source: "rules", fallback: null }; // offline / server error: built-in rules
+    }
+    setDescBusy(false);
+    const d = describedProduct(result);
+    setDescStage({
+      initial: {
+        ...emptyValues,
+        product_name: d.name,
+        // Keep the user's own wording (brand, details) so nothing they typed is lost; they can edit or clear it.
+        description: text,
+        ...(d.fields as Partial<FormValues>),
+      },
+      filled: d.filled.map((a) => ATTRIBUTE_LABELS[a]),
+      source: result.source ?? "rules",
+      fallback: result.fallback ?? null,
+      notes: result.notes,
+      text,
+      n: Date.now(),
+    });
   }
 
   async function analyse(src: string) {
@@ -188,17 +237,62 @@ export function NewProductClient({ known, aiVision = false }: { known: Known[]; 
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="font-display text-3xl">Save a product</h1>
-        <p className="text-ink/75">Add it from a link or a screenshot, then confirm the details.</p>
+        <p className="text-ink/75">Add it from a link, a screenshot, or just describe it, then confirm the details.</p>
       </div>
 
-      <div role="tablist" className="inline-flex rounded-full bg-sand p-1">
-        {(["url", "screenshot"] as const).map((t) => (
+      <div role="tablist" className="inline-flex flex-wrap rounded-full bg-sand p-1">
+        {(Object.keys(TAB_LABELS) as (keyof typeof TAB_LABELS)[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={`rounded-full px-4 py-1.5 text-sm font-medium ${tab === t ? "bg-white shadow-sm" : "text-ink/75"}`}>
-            {t === "url" ? "Paste a link" : "Upload a screenshot"}
+            {TAB_LABELS[t]}
           </button>
         ))}
       </div>
+
+      {tab === "text" && (
+        <section className="card space-y-4 p-5">
+          <form onSubmit={interpretText} className="space-y-2">
+            <label className="label" htmlFor="desc">Describe the bag</label>
+            <textarea
+              id="desc" rows={3} maxLength={300} className="input"
+              placeholder="e.g. black leather tote with gold hardware and a zipper, medium size"
+              value={desc}
+              onChange={(e) => { setDesc(e.target.value); setDescStage(null); }}
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <button className="btn-primary" disabled={!desc.trim() || descBusy}>{descBusy ? "Reading…" : "Fill in the details"}</button>
+              <span className="text-xs text-ink/70">{desc.length}/300</span>
+            </div>
+          </form>
+          <p className="text-xs text-ink/75">
+            {aiParse
+              ? "Read by AI (Google Gemini, free tier): the text you type here is sent to Google. Nothing else is sent. "
+              : "Read with built-in rules (no AI). "}
+            Only details you actually mention are filled in; everything else stays Unknown. You review and edit before saving.
+          </p>
+          {descStage && (
+            <div className="border-t border-ink/10 pt-5">
+              <ProductForm
+                key={descStage.n}
+                initial={descStage.initial}
+                submitLabel="Save to wishlist"
+                notice={
+                  <div className="space-y-1 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
+                    <p>
+                      {descStage.filled.length
+                        ? `Filled in from your description (${descStage.source === "ai" ? "AI" : "built-in rules"}): ${descStage.filled.join(", ")}. This can be wrong. Please check every field.`
+                        : "We couldn't pick out any details, so the form is empty. Fill it in yourself, or try different wording."}
+                    </p>
+                    <p className="text-xs">Your wording is saved in the description. Edit or clear it if you like. Nothing is saved until you confirm.</p>
+                    {descStage.fallback && <p className="text-xs">{descStage.fallback}</p>}
+                    {descStage.notes.map((n) => <p key={n} className="text-xs">{n}</p>)}
+                  </div>
+                }
+              />
+            </div>
+          )}
+        </section>
+      )}
 
       {tab === "url" && (
         <section className="card space-y-4 p-5">

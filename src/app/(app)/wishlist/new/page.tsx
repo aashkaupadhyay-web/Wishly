@@ -1,4 +1,4 @@
-import { aiVisionConfig } from "@/lib/ai/runtime";
+import { aiParseConfig, aiVisionConfig } from "@/lib/ai/runtime";
 import { loadCatalog } from "@/lib/products";
 import { createClient } from "@/lib/supabase/server";
 import { NewProductClient } from "./NewProductClient";
@@ -14,5 +14,5 @@ export default async function NewProductPage() {
     silhouette: p.silhouette, hardware: p.hardware, closure: p.closure, size: p.size, shape: p.shape,
     description: p.description, price: p.price ?? null,
   }));
-  return <NewProductClient known={known} aiVision={aiVisionConfig().available} />;
+  return <NewProductClient known={known} aiVision={aiVisionConfig().available} aiParse={aiParseConfig().available} />;
 }
