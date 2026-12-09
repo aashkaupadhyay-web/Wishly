@@ -5,8 +5,10 @@ import { ProductImage } from "@/components/ProductImage";
 import { ATTRIBUTE_LABELS, OPTIONS } from "@/lib/config";
 import { defaultPreferences, isKnown } from "@/lib/engine/match";
 import { parseRequest, type NlResult } from "@/lib/nlsearch";
+import { readImageFile, readText } from "@/lib/ocr-client";
 import { formatPrice, parsePriceInput } from "@/lib/price";
 import { rowToProduct, type WishlistRow } from "@/lib/products";
+import { updatesFromText, wordsFromUrl } from "@/lib/sources";
 import { ATTRIBUTES, type Attribute, type PreferenceMode, type Preferences, type Recommendation } from "@/lib/types";
 
 type Rec = Recommendation & { resultId: string | null };
@@ -63,13 +65,18 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
     setPrefs((p) => ({ ...p, [a]: { ...p[a], ...patch } }));
 
   const [nlText, setNlText] = useState("");
-  const [nl, setNl] = useState<(NlResult & { source?: "ai" | "rules"; fallback?: string | null }) | null>(null);
+  type NlView = NlResult & { source?: "ai" | "rules"; fallback?: string | null; /** Where it was read from, when not typed text. */ origin?: string };
+  const [nl, setNl] = useState<NlView | null>(null);
   const [nlBusy, setNlBusy] = useState(false);
+  // Other ways to adjust preferences: a screenshot (read in the browser) or the words in a link's address.
+  const [shotPct, setShotPct] = useState<number | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkText, setLinkText] = useState("");
 
   async function applyDescription(e: React.FormEvent) {
     e.preventDefault();
     setNlBusy(true);
-    let result: NlResult & { source?: "ai" | "rules"; fallback?: string | null };
+    let result: NlView;
     try {
       const res = await fetch("/api/parse-request", {
         method: "POST",
@@ -82,6 +89,46 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
       result = { ...parseRequest(nlText), source: "rules", fallback: null }; // offline / server error: built-in rules
     }
     setNlBusy(false);
+    applyResult(result);
+  }
+
+  /** Screenshot: read its text locally (nothing uploaded, nothing sent to AI) and set what it clearly states to Prefer. */
+  async function applyScreenshot(file: File | undefined) {
+    if (!file) return;
+    setShotPct(0);
+    try {
+      const src = await readImageFile(file);
+      const text = await readText(src, setShotPct);
+      applyResult({
+        ...updatesFromText(text, "I couldn't read any bag details in that image. Try a clearer screenshot or type your changes instead."),
+        source: "rules",
+        origin: "Read from your screenshot in your browser. It was not uploaded.",
+      });
+    } catch (e) {
+      console.error("[screenshot]", e);
+      const detail = typeof e === "string" ? e : e instanceof Error ? e.message : "";
+      setNl({ updates: {}, notes: [`Couldn't read that screenshot${detail ? ` (${detail.slice(0, 120)})` : ""}. Try typing your changes instead.`], source: "rules" });
+    } finally {
+      setShotPct(null);
+    }
+  }
+
+  /** Link: we never open it; only the words in the web address are read. */
+  function applyLink(e: React.FormEvent) {
+    e.preventDefault();
+    const words = wordsFromUrl(linkText);
+    if (words === null) {
+      setNl({ updates: {}, notes: ["Enter a valid public http(s) link, like https://retailer.com/black-leather-tote."], source: "rules" });
+      return;
+    }
+    applyResult({
+      ...updatesFromText(words, "That address doesn't say much about the bag. We don't open links, so try typing the details or uploading a screenshot."),
+      source: "rules",
+      origin: "Read only from the words in the link's address. We never open links.",
+    });
+  }
+
+  function applyResult(result: NlView) {
     setNl(result);
     if (result.budget) {
       setBudgetMode(result.budget.mode);
@@ -207,15 +254,35 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
               <input id="nl" className="input" maxLength={300} placeholder="e.g. make it brown suede, must have a zipper, under $200" value={nlText} onChange={(e) => setNlText(e.target.value)} />
               <button className="btn-ghost shrink-0 !px-3" disabled={!nlText.trim() || nlBusy}>{nlBusy ? "…" : "Apply"}</button>
             </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-xs text-ink/65">Or:</span>
+              <label className={`btn-ghost cursor-pointer !px-3 !py-1 text-xs ${shotPct !== null ? "pointer-events-none opacity-60" : ""}`}>
+                {shotPct !== null ? `Reading screenshot… ${shotPct}%` : "Upload a screenshot"}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={shotPct !== null}
+                  onChange={(e) => { applyScreenshot(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+              <button type="button" className="btn-ghost !px-3 !py-1 text-xs" aria-expanded={linkOpen} onClick={() => setLinkOpen((o) => !o)}>
+                Add a link
+              </button>
+            </div>
+            {linkOpen && (
+              <div className="flex gap-2">
+                <label htmlFor="nl-link" className="sr-only">Product link</label>
+                <input id="nl-link" className="input" inputMode="url" placeholder="https://retailer.com/black-leather-tote" value={linkText}
+                  onChange={(e) => setLinkText(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") applyLink(e); }} />
+                <button type="button" className="btn-ghost shrink-0 !px-3" disabled={!linkText.trim()} onClick={applyLink}>Read link</button>
+              </div>
+            )}
             <p className="text-xs text-ink/65">
               {aiParse
-                ? "Interpreted by AI (Google Gemini, free tier): the text you type here is sent to Google. Nothing else is sent. "
-                : "Interpreted with built-in rules (no AI). "}
-              Words like &ldquo;must&rdquo;, &ldquo;prefer&rdquo; and &ldquo;don&apos;t care about size&rdquo; set the level; the controls below show what we understood, and you can still change them.
+                ? "Typed changes are interpreted by AI (Google Gemini, free tier): only the text you type is sent to Google. "
+                : "Typed changes are interpreted with built-in rules (no AI). "}
+              Screenshots are read in your browser and never uploaded; for links we only read the words in the address (we never open them). Words like &ldquo;must&rdquo;, &ldquo;prefer&rdquo; and &ldquo;don&apos;t care about size&rdquo; set the level; the controls below show what we understood, and you can still change them.
             </p>
             {nl && (
               <div role="status" className="space-y-1 text-xs">
-                <p className="text-ink/65">{nl.source === "ai" ? "Interpreted by AI." : "Interpreted with built-in rules."}</p>
+                <p className="text-ink/65">{nl.origin ?? (nl.source === "ai" ? "Interpreted by AI." : "Interpreted with built-in rules.")}</p>
                 {nl.fallback && <p className="text-amber-800">{nl.fallback}</p>}
                 {(Object.keys(nl.updates).length > 0 || nl.budget) && (
                   <p className="text-green-900">

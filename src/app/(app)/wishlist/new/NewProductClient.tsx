@@ -7,6 +7,7 @@ import { normalizeUrl } from "@/lib/engine/match";
 import { describedProduct } from "@/lib/describe";
 import { extractAttributes, guessName } from "@/lib/extract";
 import { parseRequest, type NlResult } from "@/lib/nlsearch";
+import { rasterize, readText } from "@/lib/ocr-client";
 import { isSafeHttpUrl } from "@/lib/validation";
 
 interface Known {
@@ -14,41 +15,6 @@ interface Known {
   category: string | null; subcategory: string | null; color: string | null; material: string | null;
   style: string | null; silhouette: string | null; hardware: string | null; closure: string | null;
   size: string | null; shape: string | null; description: string | null; price?: number | null;
-}
-
-/** Draws the image to a canvas. `longSide` is the target size of the longer edge (small images are upscaled). */
-async function rasterize(src: string, longSide: number, mime: "image/png" | "image/jpeg", maxScale = 1): Promise<string> {
-  const img = new Image();
-  img.src = src;
-  await img.decode();
-  const w = img.naturalWidth || img.width || longSide;
-  const h = img.naturalHeight || img.height || longSide;
-  const scale = Math.min(maxScale, longSide / Math.max(w, h));
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(w * scale));
-  c.height = Math.max(1, Math.round(h * scale));
-  const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.drawImage(img, 0, 0, c.width, c.height);
-  return mime === "image/png" ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.8);
-}
-
-/** Reads text from the image entirely in the browser (Tesseract.js). Nothing is uploaded. */
-async function readText(src: string, onProgress: (pct: number) => void): Promise<string> {
-  const png = await rasterize(src, 1400, "image/png", 3);
-  const { createWorker } = await import("tesseract.js");
-  const worker = await createWorker("eng", 1, {
-    logger: (m: { status: string; progress: number }) => {
-      if (m.status === "recognizing text") onProgress(Math.round(m.progress * 100));
-    },
-  });
-  try {
-    const { data } = await worker.recognize(png);
-    return data.text;
-  } finally {
-    await worker.terminate();
-  }
 }
 
 interface Shot {
