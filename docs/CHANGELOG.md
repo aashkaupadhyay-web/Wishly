@@ -75,3 +75,9 @@ Catalog bags (fully attributed) always outranked live listings, so live results 
 - Live listings that only lack a stated must-have (and contradict nothing) now appear in a separate, clearly labeled "couldn't confirm every must-have" section instead of disappearing. Confirmed matches and the exclusion rules are unchanged; contradictions are still excluded. See `docs/DECISIONS.md`.
 
 - **Live results lead the page (2026-12-09, user request).** With live search on and live results returned, Discover shows "From Google Shopping" first, then "From the sample catalog", then any unconfirmed live listings. Each source is ranked separately (top 3 each, same engine); the old combined "Top matches overall" is only used when live results are absent. Unconfirmed live listings stay below confirmed catalog matches on purpose.
+
+## 2026-12-10: price alerts
+
+- **Track price** on a saved product: pick the matching Google Shopping listing, set a target price, get an in-app alert (Alerts page + nav badge) when it's reached. Checked about weekly by a daily Vercel Cron; each check is one SerpAPI credit under a separate 60/month tracker cap; max 5 tracked products per user.
+- **Requires** running `supabase/migrations/20261210000000_price_watch.sql`, adding a `CRON_SECRET` env var in Vercel and redeploying (so `vercel.json`'s cron is registered). Without them the app still works; the Track panel simply shows nothing useful.
+- No email/SMS/push, no price history chart. See `docs/DECISIONS.md`.

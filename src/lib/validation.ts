@@ -116,3 +116,19 @@ export const recommendRequestSchema = z.object({
     Object.fromEntries(ATTRIBUTES.map((a) => [a, prefSchema])) as Record<(typeof ATTRIBUTES)[number], typeof prefSchema>,
   ),
 });
+
+/** Track a price: the listing the user confirmed is the same product, plus a manual target. */
+export const watchCreateSchema = z.object({
+  wishlistItemId: z.string().uuid(),
+  targetPrice: z.number().finite().gt(0).max(MAX_PRICE),
+  listing: z.object({
+    title: z.string().trim().min(1).max(300),
+    url: z.string().trim().max(2000).refine(isSafeHttpUrl, "Listing link must be an http(s) URL").nullable(),
+    retailer: z.string().trim().max(120).nullable(),
+    price: z.number().finite().gt(0).max(MAX_PRICE).nullable(),
+  }),
+});
+
+export const watchPatchSchema = z
+  .object({ targetPrice: z.number().finite().gt(0).max(MAX_PRICE).optional(), active: z.boolean().optional() })
+  .refine((v) => v.targetPrice !== undefined || v.active !== undefined, "Nothing to change");

@@ -83,6 +83,7 @@ Nothing here purchases a domain or upgrades a plan.
   - Results are cached 14 days by normalised query (checked *before* reserving), and identical concurrent requests share one credit.
   - At 250: friendly "temporarily unavailable" notice, catalog results continue, no upgrade prompt.
   - Remaining allowance is shown under **Settings**.
+- **Price alerts:** track a saved product at a Google Shopping listing you confirm and a target price you set; get an in-app alert (Alerts page) when it's reached. Checked about weekly (1 SerpAPI credit each, capped at 60/month and 5 products per user). No email.
 - Prices are shown and usable as a budget (max price, must / prefer / don't care). Live prices come from Google Shopping and may be stale (cached up to 14 days); catalog prices are sample prices. There is no price tracking, alerting or checkout.
 
 ## How recommendations work

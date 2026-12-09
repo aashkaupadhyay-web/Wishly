@@ -57,6 +57,8 @@ beforeAll(async () => {
   await db.exec(sql("migrations/20261208000000_share_token_visible.sql")); // must be safe to run twice
   await db.exec(sql("migrations/20261209000000_prices.sql"));
   await db.exec(sql("migrations/20261209000000_prices.sql")); // must be safe to run twice
+  await db.exec(sql("migrations/20261210000000_price_watch.sql"));
+  await db.exec(sql("migrations/20261210000000_price_watch.sql")); // must be safe to run twice
   await db.exec(sql("seed.sql"));
   await db.exec(`insert into auth.users (id, email) values ('${A}', 'a@example.com'), ('${B}', 'b@example.com');`);
 }, 60_000);
@@ -252,5 +254,83 @@ describe("share links the owner can re-display (stored token)", () => {
   it("links created before the migration (null token) are unaffected", async () => {
     const old = await as("service_role", null, () => q("select token from shared_wishlists where token_hash = $1", [TOKEN_HASH]));
     expect(old[0].token).toBeNull();
+  });
+});
+
+describe("price watches and alerts", () => {
+  let watchId: string;
+  let watchItem1: string;
+  let watchItem2: string;
+
+  beforeAll(async () => {
+    watchItem1 = (await q(`insert into wishlist_items (user_id, product_name) values ('${A}', 'Watch one') returning id`))[0].id as string;
+    watchItem2 = (await q(`insert into wishlist_items (user_id, product_name) values ('${A}', 'Watch two') returning id`))[0].id as string;
+  });
+
+  it("lets users watch only their own items, with the listing they chose", async () => {
+    await as("authenticated", A, async () => {
+      watchId = (await q(`insert into price_watches (user_id, wishlist_item_id, target_price, listing_title, listing_url, listing_retailer, last_price)
+        values ('${A}', '${watchItem1}', 120, 'Atlas Black Tote', 'https://shop.example/atlas', 'ExampleShop', 150) returning id`))[0].id as string;
+      expect(await fails(`insert into price_watches (user_id, wishlist_item_id, target_price, listing_title) values ('${A}', '${watchItem1}', 100, 'dup')`)).toMatch(/unique|duplicate/);
+      expect(await fails(`insert into price_watches (user_id, wishlist_item_id, target_price, listing_title) values ('${A}', '${watchItem2}', 0, 'x')`)).toMatch(/check/);
+      expect(await fails(`insert into price_watches (user_id, wishlist_item_id, target_price, listing_title, listing_url) values ('${A}', '${watchItem2}', 50, 'x', 'javascript:alert(1)')`)).toMatch(/check/);
+    });
+    await as("authenticated", B, async () => {
+      expect(await q("select id from price_watches")).toHaveLength(0);
+      expect(await fails(`insert into price_watches (user_id, wishlist_item_id, target_price, listing_title) values ('${B}', '${watchItem2}', 50, 'x')`)).toMatch(/row-level security/);
+      expect(await q("update price_watches set target_price = 1 returning id")).toHaveLength(0);
+      expect(await q("delete from price_watches returning id")).toHaveLength(0);
+    });
+  });
+
+  it("users cannot write the checker's columns, and changing the target re-arms the alert", async () => {
+    await db.exec(`update price_watches set alerted_at = now(), last_price = 99 where id = '${watchId}'`);
+    await as("authenticated", A, async () => {
+      expect(await fails(`update price_watches set alerted_at = null where id = '${watchId}'`)).toMatch(/permission denied/);
+      expect(await fails(`update price_watches set last_price = 1 where id = '${watchId}'`)).toMatch(/permission denied/);
+      await q(`update price_watches set target_price = 90 where id = '${watchId}'`);
+      expect((await q(`select alerted_at from price_watches where id = '${watchId}'`))[0].alerted_at).toBeNull();
+      await q(`update price_watches set active = false where id = '${watchId}'`);
+    });
+  });
+
+  it("only the service role can create notifications; users read and mark only their own", async () => {
+    await as("authenticated", A, async () => {
+      expect(await fails(`insert into notifications (user_id, kind, title, body) values ('${A}', 'price_drop', 't', 'b')`)).toMatch(/permission denied|row-level security/);
+    });
+    await as("service_role", null, async () => {
+      await q(`insert into notifications (user_id, wishlist_item_id, kind, title, body) values ('${A}', '${watchItem1}', 'price_drop', 'Price drop', '$99')`);
+    });
+    await as("authenticated", B, async () => {
+      expect(await q("select id from notifications")).toHaveLength(0);
+      expect(await q("update notifications set read_at = now() returning id")).toHaveLength(0);
+    });
+    await as("authenticated", A, async () => {
+      expect(await q("select id from notifications")).toHaveLength(1);
+      expect(await fails("update notifications set title = 'hacked'")).toMatch(/permission denied/);
+      expect(await q("update notifications set read_at = now() where read_at is null returning id")).toHaveLength(1);
+    });
+  });
+
+  it("the tracker has its own monthly cap inside the app-wide 250, and is server-only", async () => {
+    await db.exec("delete from serpapi_usage");
+    await as("authenticated", A, async () => {
+      expect(await fails("select * from reserve_tracker_search(60)")).toMatch(/permission denied/);
+    });
+    const results = await as("service_role", null, () => Promise.all(Array.from({ length: 100 }, () => q("select * from reserve_tracker_search(9999)"))));
+    expect(results.filter((r) => r[0].allowed)).toHaveLength(60); // an inflated limit can't exceed 60
+    const [row] = await q("select searches_reserved, tracker_reserved from serpapi_usage");
+    expect(row).toMatchObject({ searches_reserved: 60, tracker_reserved: 60 });
+    // Live search still has the rest of the pool.
+    const live = await as("service_role", null, () => q("select * from reserve_serpapi_search(250)"));
+    expect(live[0]).toMatchObject({ allowed: true, used: 61 });
+  });
+
+  it("deleting a wishlist item removes its watch and alerts", async () => {
+    await as("authenticated", A, async () => {
+      await q("delete from wishlist_items where id = $1", [watchItem1]);
+      expect(await q("select id from price_watches")).toHaveLength(0);
+      expect(await q("select id from notifications")).toHaveLength(0);
+    });
   });
 });

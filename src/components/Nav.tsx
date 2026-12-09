@@ -7,11 +7,12 @@ import { createClient } from "@/lib/supabase/client";
 const LINKS = [
   { href: "/discover", label: "Discover" },
   { href: "/wishlist", label: "My Wishlist" },
+  { href: "/alerts", label: "Alerts" },
   { href: "/shared", label: "Shared Wishlist" },
   { href: "/settings", label: "Settings" },
 ];
 
-export function Nav({ isGuest = false }: { isGuest?: boolean }) {
+export function Nav({ isGuest = false, unreadAlerts = 0 }: { isGuest?: boolean; unreadAlerts?: number }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -33,6 +34,9 @@ export function Nav({ isGuest = false }: { isGuest?: boolean }) {
               <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}
                 className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition ${active ? "bg-ink text-cream" : "text-ink/80 hover:bg-sand"}`}>
                 {l.label}
+                {l.href === "/alerts" && unreadAlerts > 0 && (
+                  <span className="ml-1.5 rounded-full bg-clay-600 px-1.5 py-0.5 text-[10px] font-semibold text-white" aria-label={`${unreadAlerts} unread`}>{unreadAlerts}</span>
+                )}
               </Link>
             );
           })}

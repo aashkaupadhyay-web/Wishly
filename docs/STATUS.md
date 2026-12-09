@@ -21,6 +21,7 @@ _Last updated: 2026-11-24._
 - The Gemini row of `docs/EVALUATION.md` is empty until the eval is run with a real `GEMINI_API_KEY`.
 - OCR on arbitrary user screenshots (quality varies; text only, not images; retailer is not guessed).
 - **Prices:** catalog prices are invented sample prices; live prices come from Google Shopping, may be up to 14 days stale (cache) and only a single USD amount is read. The pricing UI has not been exercised in a real browser session yet.
+- **Price alerts** have only been tested with unit and database tests, never against the real Google Shopping or the real Vercel Cron. Open questions: how often a saved listing is still returned by a name-based search (if not, the alert says "couldn't find it"), and whether Google's link for a listing stays stable between checks.
 - Live results confirm few attributes, so similarity scores are low by design; coverage shows why.
 - Google may return results that ignore soft query words (e.g. leather bags for a nylon search).
 - Free tiers: Supabase pauses idle projects and rate-limits auth email; Vercel Hobby is non-commercial; SerpAPI is 250 searches/month and its reset date may not match the app's UTC calendar-month counter.

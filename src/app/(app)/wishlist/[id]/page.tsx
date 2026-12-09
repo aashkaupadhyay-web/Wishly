@@ -4,11 +4,14 @@ import { z } from "zod";
 import { AttrChips } from "@/components/AttrChips";
 import { ProductImage } from "@/components/ProductImage";
 import type { FormValues } from "@/components/ProductForm";
+import { MAX_WATCHES_PER_USER } from "@/lib/pricewatch";
 import { formatPrice } from "@/lib/price";
 import { rowToProduct, type WishlistRow } from "@/lib/products";
+import { liveConfig } from "@/lib/serpapi/runtime";
 import { createClient } from "@/lib/supabase/server";
 import { DeleteButton } from "./DeleteButton";
 import { EditForm } from "./EditForm";
+import { TrackPanel, type WatchView } from "./TrackPanel";
 
 export default async function ItemPage({ params }: { params: Promise<{ id: string }> }) {
   const id = z.string().uuid().safeParse((await params).id);
@@ -18,6 +21,17 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   if (!data) notFound(); // RLS: other users' items are indistinguishable from missing ones
   const row = data as WishlistRow;
   const p = rowToProduct(row);
+
+  // Price alert (absent until the price-watch migration has been run: the panel then just stays hidden).
+  const { data: watches } = await supabase
+    .from("price_watches")
+    .select("id, wishlist_item_id, target_price, listing_title, listing_url, listing_retailer, active, last_price, last_checked_at, last_status, alerted_at");
+  const all = (watches ?? []) as (WatchView & { wishlist_item_id: string })[];
+  const watchRow = all.find((w) => w.wishlist_item_id === row.id);
+  const watch: WatchView | null = watchRow
+    ? { ...watchRow, target_price: Number(watchRow.target_price), last_price: watchRow.last_price === null ? null : Number(watchRow.last_price) }
+    : null;
+  const watchCount = all.length;
 
   const initial: FormValues = {
     product_name: row.product_name, retailer: row.retailer ?? "", product_url: row.product_url ?? "",
@@ -49,6 +63,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           </div>
         </div>
       </section>
+      <TrackPanel itemId={row.id} watch={watch} available={liveConfig().available} atLimit={watchCount >= MAX_WATCHES_PER_USER} />
       <section className="space-y-3">
         <h2 className="font-display text-2xl">Edit details</h2>
         <div className="card p-5"><EditForm id={row.id} initial={initial} /></div>

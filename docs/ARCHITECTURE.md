@@ -28,7 +28,7 @@ Next.js server ──> SerpAPI (server-side only, key never reaches the browser)
 | `serpapi_usage` | per-month (UTC) counter; no client policies, service role only |
 | `serpapi_cache` | normalised live results, 14-day TTL; service role only |
 
-SQL functions (service role only): `reserve_serpapi_search(limit)` (atomic guarded UPDATE, hard cap 250) and `get_shared_wishlist(token_hash)` (returns only whitelisted columns for non-revoked links).
+SQL functions (service role only): `reserve_tracker_search(limit)` (like the above, plus a tracker cap of 60), `reserve_serpapi_search(limit)` (atomic guarded UPDATE, hard cap 250) and `get_shared_wishlist(token_hash)` (returns only whitelisted columns for non-revoked links).
 
 ## Recommendation pipeline (`src/lib/engine/match.ts`)
 
@@ -48,6 +48,10 @@ SQL functions (service role only): `reserve_serpapi_search(limit)` (atomic guard
 ## Screenshots
 
 Chosen in the browser, rasterised on a canvas, OCR'd with Tesseract.js (engine downloaded from a CDN on first use), then `extractAttributes` + `guessName` pre-fill the form. The image is not uploaded by default. If `ENABLE_AI_VISION` is on, an optional "Read photo with AI" button downsizes the image in the browser and POSTs it to `/api/read-image`, which validates the payload (type, size, magic bytes), calls Gemini vision once, keeps only whitelisted "clear" answers for the attributes a photo can show, and returns them; `ProductForm` applies them to empty fields only. Nothing is stored or logged. The image is kept by default (changed 2026-12-09, user request) as a downscaled data URL in `image_url`; the user can uncheck "Keep this image" to discard it.
+
+## Price alerts
+
+On a saved product the user clicks "Track price": one live search lists Google Shopping listings that show a price, and the user picks which one is the same product and types a target price (`price_watches`, max 5 per user, RLS per owner; users can only change the target and on/off). A daily Vercel Cron calls `/api/cron/check-prices` (needs `CRON_SECRET`). `runPriceChecks` (service role) takes active watches not read in 6 days, so each is read about weekly. It does a fresh search (cache bypassed), reserves a credit through `reserve_tracker_search` (counts toward the app's 250 and a separate 60/month tracker cap), finds the confirmed listing (same link, or same retailer and near-identical title; never a look-alike), stores the price, and inserts ONE `notifications` row when the price is at or below the target. The alert re-arms when the price climbs back above the target or the user changes the target. Alerts show as a badge on the Alerts nav link and on the Alerts page. Pure rules live in `src/lib/pricewatch.ts`.
 
 ## Sharing
 
