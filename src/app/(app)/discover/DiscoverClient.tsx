@@ -351,8 +351,8 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
               )}
 
               {[
-                { title: data.liveRecommendations.length ? "Top matches overall" : null, list: data.recommendations },
                 { title: "From Google Shopping", list: data.liveRecommendations },
+                { title: data.liveRecommendations.length || data.liveUnconfirmed?.length ? "From the sample catalog" : null, list: data.recommendations },
                 {
                   title: "Google Shopping: couldn't confirm every must-have",
                   note: "These listings don't state every detail you require, so they are NOT confirmed matches. None contradict a must-have we could read. Open the listing to check before you rely on one.",

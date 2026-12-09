@@ -73,3 +73,5 @@ Catalog bags (fully attributed) always outranked live listings, so live results 
 ## 2026-12-09: live results under must-haves
 
 - Live listings that only lack a stated must-have (and contradict nothing) now appear in a separate, clearly labeled "couldn't confirm every must-have" section instead of disappearing. Confirmed matches and the exclusion rules are unchanged; contradictions are still excluded. See `docs/DECISIONS.md`.
+
+- **Live results lead the page (2026-12-09, user request).** With live search on and live results returned, Discover shows "From Google Shopping" first, then "From the sample catalog", then any unconfirmed live listings. Each source is ranked separately (top 3 each, same engine); the old combined "Top matches overall" is only used when live results are absent. Unconfirmed live listings stay below confirmed catalog matches on purpose.

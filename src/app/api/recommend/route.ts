@@ -62,9 +62,13 @@ export async function POST(req: Request) {
 
   // ONE engine for both sources.
   const full = recommend(original, candidates, preferences, Number.POSITIVE_INFINITY, budget);
-  const top = full.recommendations.slice(0, 3);
+  // When live results are included they lead the page, so the two sources are ranked separately:
+  // top 3 live ("liveTop") and top 3 catalog ("top"). Without live results, "top" is the overall ranking.
+  const liveOn = includeLive && live.count > 0;
+  const isLive = (r: { product: { source?: string } }) => r.product.source === "serpapi";
+  const top = (liveOn ? full.recommendations.filter((r) => !isLive(r)) : full.recommendations).slice(0, 3);
   // Same ranking, just sliced: the best live matches that didn't make the overall top 3.
-  const liveTop = full.recommendations.filter((r) => r.product.source === "serpapi" && !top.includes(r)).slice(0, 3);
+  const liveTop = full.recommendations.filter((r) => isLive(r) && !top.includes(r)).slice(0, 3);
   // Live listings that only failed because they don't STATE a must-have. Shown apart, labeled unconfirmed, never as matches.
   const liveUnconfirmed = full.unconfirmed.filter((r) => r.product.source === "serpapi").slice(0, 3);
   const livePassed = full.recommendations.filter((r) => r.product.source === "serpapi").length;
