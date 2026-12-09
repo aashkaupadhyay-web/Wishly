@@ -30,6 +30,7 @@ Never paste real keys into chat, issues, commits or screenshots. `.env.local` is
 | `SERPAPI_KEY` | **private** | optional; mark Sensitive |
 | `CRON_SECRET` | **private** | any long random string. Vercel Cron sends it to `/api/cron/check-prices` (daily, see `vercel.json`); without it the weekly price check is disabled. Mark Sensitive |
 | `ENABLE_SERPAPI` | private | exactly `true` to enable live search; anything else disables it |
+| `ENABLE_LINK_READER` | private | exactly `true` to let the server fetch a pasted product page (see 4c); off = address words only |
 | `SERPAPI_MONTHLY_LIMIT` | private | optional; can only lower the 250 ceiling |
 
 `NEXT_PUBLIC_*` values are baked into the build: **redeploy after changing them.** Locally: `Copy-Item .env.example .env.local`, fill it in, `npm run dev`.
@@ -57,6 +58,14 @@ Never paste real keys into chat, issues, commits or screenshots. `.env.local` is
 3. When off or failing, the box silently uses the built-in rule parser and says which one it used.
 4. Privacy: only the typed text goes to Google. Per Google's terms, content sent through unpaid/free-tier Gemini API usage may be used to improve their products, so don't type anything sensitive. Screenshots, wishlists and account data are never sent.
 5. Free tier limits are per Google project and can change; the route also throttles to 12 requests/minute per user per server instance.
+
+## 4c. Link reader (optional)
+
+1. Set `ENABLE_LINK_READER=true` in Vercel and redeploy. No key or paid service is involved.
+2. What it does: when a signed-in user pastes a link (Save a product, or Add a link on Discover), the server fetches that single public page and reads the product details the page states about itself (schema.org Product data, Open Graph tags, the title; a clear USD price if present). Those go through the same word rules as everything else, so anything not stated stays Unknown.
+3. Safety limits (all in `src/lib/linkreader/`, covered by `tests/linkreader.test.ts`): public internet addresses only (loopback, private ranges, cloud-metadata 169.254.x.x, etc. are refused, including via redirects, IPv6 forms and DNS tricks), ports 80/443 only, at most 3 redirects, 6 s timeout, 1 MB, HTML only, no cookies or login, 10 links per minute per user per server instance, nothing stored, the full URL is never logged (host and reason only).
+4. It never tries to get around a block. Sites that return 403/429/503 or a "verify you are human" page are reported as blocked and we fall back to the words in the address. Many large retailers do this, so expect mixed results. Some retailers' terms forbid automated access; you accepted that trade-off.
+5. Vercel Hobby limits apply (the route has `maxDuration = 15`).
 
 ## 5. GitHub
 

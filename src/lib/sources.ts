@@ -1,6 +1,6 @@
 import { extractAttributes } from "./extract";
 import type { NlResult } from "./nlsearch";
-import { ATTRIBUTES } from "./types";
+import { ATTRIBUTES, type Attribute } from "./types";
 import { isSafeHttpUrl } from "./validation";
 
 /**
@@ -10,17 +10,28 @@ import { isSafeHttpUrl } from "./validation";
  */
 
 /** Stated attributes become "prefer" settings (never must-have: the user didn't say "must"). */
-export function updatesFromText(text: string, emptyNote: string): NlResult {
-  const found = extractAttributes(text);
+export function updatesFromAttributes(found: Partial<Record<Attribute, string | null>>, emptyNote: string): NlResult {
   const updates: NlResult["updates"] = {};
   for (const a of ATTRIBUTES) if (found[a]) updates[a] = { mode: "prefer", value: found[a]! };
   return { updates, notes: Object.keys(updates).length ? [] : [emptyNote] };
 }
 
+export const updatesFromText = (text: string, emptyNote: string): NlResult => updatesFromAttributes(extractAttributes(text), emptyNote);
+
+/** Page details first; fill any attribute the page didn't state from the words in the address. */
+export function mergeAttributes(
+  page: Partial<Record<Attribute, string | null>>,
+  fromAddress: Partial<Record<Attribute, string | null>>,
+): Partial<Record<Attribute, string | null>> {
+  const out: Partial<Record<Attribute, string | null>> = {};
+  for (const a of ATTRIBUTES) out[a] = page[a] || fromAddress[a] || null;
+  return out;
+}
+
 /**
- * We never open or fetch links. All we can do is read the words in the address itself, e.g.
- * https://shop.example/black-leather-tote -> "black leather tote". Returns null for anything that
- * isn't a safe public http(s) URL.
+ * The words in a link's address, e.g. https://shop.example/black-leather-tote -> "black leather tote".
+ * This never touches the network; it is the fallback when the page itself can't be read (or the link
+ * reader is switched off). Returns null for anything that isn't a safe public http(s) URL.
  */
 export function wordsFromUrl(raw: string): string | null {
   const t = raw.trim();

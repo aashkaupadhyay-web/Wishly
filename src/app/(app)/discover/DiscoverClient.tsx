@@ -8,7 +8,7 @@ import { parseRequest, type NlResult } from "@/lib/nlsearch";
 import { readImageFile, readText } from "@/lib/ocr-client";
 import { formatPrice, parsePriceInput } from "@/lib/price";
 import { rowToProduct, type WishlistRow } from "@/lib/products";
-import { updatesFromText, wordsFromUrl } from "@/lib/sources";
+import { updatesFromAttributes, updatesFromText, wordsFromUrl } from "@/lib/sources";
 import { ATTRIBUTES, type Attribute, type PreferenceMode, type Preferences, type Recommendation } from "@/lib/types";
 
 type Rec = Recommendation & { resultId: string | null };
@@ -33,7 +33,7 @@ const MODES: { mode: PreferenceMode; label: string }[] = [
   { mode: "ignore", label: "Don't care" },
 ];
 
-export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { items: WishlistRow[]; initialId: string; liveAvailable: boolean; aiParse: boolean }) {
+export function DiscoverClient({ items, initialId, liveAvailable, aiParse, linkReader = false }: { items: WishlistRow[]; initialId: string; liveAvailable: boolean; aiParse: boolean; linkReader?: boolean }) {
   const [itemId, setItemId] = useState(initialId);
   const row = items.find((i) => i.id === itemId)!;
   const original = useMemo(() => rowToProduct(row), [row]);
@@ -72,6 +72,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
   const [shotPct, setShotPct] = useState<number | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkText, setLinkText] = useState("");
+  const [linkBusy, setLinkBusy] = useState(false);
 
   async function applyDescription(e: React.FormEvent) {
     e.preventDefault();
@@ -113,19 +114,52 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
     }
   }
 
-  /** Link: we never open it; only the words in the web address are read. */
-  function applyLink(e: React.FormEvent) {
+  /**
+   * Link: the server reads the page's public product details when link reading is on; otherwise (or if the
+   * site blocks it) we use the words in the web address. Either way the controls show what was understood.
+   */
+  async function applyLink(e: React.SyntheticEvent) {
     e.preventDefault();
     const words = wordsFromUrl(linkText);
     if (words === null) {
       setNl({ updates: {}, notes: ["Enter a valid public http(s) link, like https://retailer.com/black-leather-tote."], source: "rules" });
       return;
     }
-    applyResult({
-      ...updatesFromText(words, "That address doesn't say much about the bag. We don't open links, so try typing the details or uploading a screenshot."),
-      source: "rules",
-      origin: "Read only from the words in the link's address. We never open links.",
-    });
+    const emptyNote = "That link doesn't say much about the bag. Try typing the details or uploading a screenshot.";
+    const fromAddress = (note?: string): NlView => {
+      const r = updatesFromText(words, emptyNote);
+      return {
+        ...r,
+        notes: note ? [note, ...r.notes] : r.notes,
+        source: "rules",
+        origin: "Read from the words in the link's address (the page itself wasn't read).",
+      };
+    };
+    setLinkBusy(true);
+    try {
+      const res = await fetch("/api/read-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: linkText.trim() }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json) throw new Error(json?.error ?? "request failed");
+      if (json.source === "page") {
+        let host = "";
+        try { host = new URL(linkText.trim()).hostname.replace(/^www\./, ""); } catch { /* validated above */ }
+        applyResult({
+          ...updatesFromAttributes(json.attributes ?? {}, emptyNote),
+          source: "rules",
+          origin: `Read from the product page${host ? ` at ${host}` : ""}${json.name ? `: "${String(json.name).slice(0, 80)}"` : ""}. Pages can be wrong or incomplete, so check the controls.`,
+        });
+      } else {
+        applyResult(fromAddress(json.note ?? undefined));
+      }
+    } catch {
+      applyResult(fromAddress());
+    } finally {
+      setLinkBusy(false);
+    }
   }
 
   function applyResult(result: NlView) {
@@ -271,14 +305,18 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
                 <input id="nl-link" className="input" inputMode="url" placeholder="https://retailer.com/black-leather-tote" value={linkText}
                   onChange={(e) => setLinkText(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") applyLink(e); }} />
-                <button type="button" className="btn-ghost shrink-0 !px-3" disabled={!linkText.trim()} onClick={applyLink}>Read link</button>
+                <button type="button" className="btn-ghost shrink-0 !px-3" disabled={!linkText.trim() || linkBusy} onClick={applyLink}>{linkBusy ? "Reading…" : "Read link"}</button>
               </div>
             )}
             <p className="text-xs text-ink/65">
               {aiParse
                 ? "Typed changes are interpreted by AI (Google Gemini, free tier): only the text you type is sent to Google. "
                 : "Typed changes are interpreted with built-in rules (no AI). "}
-              Screenshots are read in your browser and never uploaded; for links we only read the words in the address (we never open them). Words like &ldquo;must&rdquo;, &ldquo;prefer&rdquo; and &ldquo;don&apos;t care about size&rdquo; set the level; the controls below show what we understood, and you can still change them.
+              Screenshots are read in your browser and never uploaded.{" "}
+              {linkReader
+                ? "For a link, our server fetches that one public page to read its product details (we never log in, store the page, or work around blocks); if the site blocks it, we use the words in the address. "
+                : "For a link we only read the words in the address (the page isn't opened). "}
+              Words like &ldquo;must&rdquo;, &ldquo;prefer&rdquo; and &ldquo;don&apos;t care about size&rdquo; set the level; the controls below show what we understood, and you can still change them.
             </p>
             {nl && (
               <div role="status" className="space-y-1 text-xs">

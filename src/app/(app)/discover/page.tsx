@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { WishlistRow } from "@/lib/products";
 import { aiParseConfig } from "@/lib/ai/runtime";
+import { linkReaderEnabled } from "@/lib/linkreader/runtime";
 import { liveConfig } from "@/lib/serpapi/runtime";
 import { createClient } from "@/lib/supabase/server";
 import { DiscoverClient } from "./DiscoverClient";
@@ -30,6 +31,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
       initialId={rows.find((r) => r.id === item)?.id ?? rows[0].id}
       liveAvailable={cfg.available}
       aiParse={aiParseConfig().available}
+      linkReader={linkReaderEnabled()}
     />
   );
 }

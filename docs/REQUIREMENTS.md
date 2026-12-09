@@ -24,7 +24,7 @@ Next.js, TypeScript, Tailwind, Supabase Postgres + Auth, GitHub, Vercel, SerpAPI
 
 ## Wishlist
 
-- **URL save:** recognise seeded sample URLs and pre-fill; otherwise keep the URL and let the user enter name, retailer, category, attributes, optional image. No scraping; preserve the URL if info can't be retrieved.
+- **URL save:** recognise seeded sample URLs and pre-fill; otherwise keep the URL and let the user enter name, retailer, category, attributes, optional image. No scraping; preserve the URL if info can't be retrieved. _(Superseded 2026-12-10: an optional, guarded single-page link reader now exists; see `docs/DECISIONS.md`. The "no complex scrapers / never bypass protections" spirit still applies.)_
 - **Screenshot save:** no external AI. User confirms attributes before saving; include a sample screenshot; do not retain raw screenshots unless the user explicitly opts in. (Implemented later with in-browser OCR pre-fill, still user-confirmed.)
 - **Attributes:** controlled values where practical (Color: Black, Brown, Tan, White, Beige, Red, Other; Material: Leather, Suede, Canvas, Nylon, Vegan Leather, Other; Closure: Zipper, Magnetic Snap, Buckle, Open Top, Drawstring, Other; Hardware: Gold, Silver, Brass, Black, Other; Size: Mini, Small, Medium, Large), allowing extra values. Missing/unverified = unknown/null; never assume.
 - **Dashboard:** visual grid; each card shows image, name, retailer, category, key attributes and a link to the original; edit, delete, view details, start a similar search, save recommended alternatives.

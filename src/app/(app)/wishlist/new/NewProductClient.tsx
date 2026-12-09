@@ -8,6 +8,7 @@ import { describedProduct } from "@/lib/describe";
 import { extractAttributes, guessName } from "@/lib/extract";
 import { parseRequest, type NlResult } from "@/lib/nlsearch";
 import { rasterize, readText } from "@/lib/ocr-client";
+import { wordsFromUrl } from "@/lib/sources";
 import { isSafeHttpUrl } from "@/lib/validation";
 
 interface Known {
@@ -45,7 +46,18 @@ type TextResult = NlResult & { source?: "ai" | "rules"; fallback?: string | null
 
 const TAB_LABELS = { url: "Paste a link", screenshot: "Upload a screenshot", text: "Describe it" } as const;
 
-export function NewProductClient({ known, aiVision = false, aiParse = false }: { known: Known[]; aiVision?: boolean; aiParse?: boolean }) {
+type LinkStage = {
+  initial: FormValues; catalogId: string | null; recognised: boolean;
+  /** How a non-catalog link was read: the page's own details, or just the words in its address. */
+  read?: "page" | "address"; note?: string | null; filled?: string[];
+};
+
+const attrFields = (a: Partial<Record<keyof typeof ATTRIBUTE_LABELS, string | null>>) => ({
+  category: a.category ?? "", color: a.color ?? "", material: a.material ?? "", style: a.style ?? "",
+  silhouette: a.silhouette ?? "", hardware: a.hardware ?? "", closure: a.closure ?? "", size: a.size ?? "",
+});
+
+export function NewProductClient({ known, aiVision = false, aiParse = false, linkReader = false }: { known: Known[]; aiVision?: boolean; aiParse?: boolean; linkReader?: boolean }) {
   const [tab, setTab] = useState<keyof typeof TAB_LABELS>("url");
 
   // "Describe it" flow: typed text -> same interpreter as Discover (AI if enabled, otherwise built-in rules)
@@ -58,14 +70,15 @@ export function NewProductClient({ known, aiVision = false, aiParse = false }: {
   // URL flow
   const [url, setUrl] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
-  const [urlStage, setUrlStage] = useState<{ initial: FormValues; catalogId: string | null; recognised: boolean } | null>(null);
+  const [urlStage, setUrlStage] = useState<LinkStage | null>(null);
+  const [urlBusy, setUrlBusy] = useState(false);
 
   // Screenshot flow
   const [shot, setShot] = useState<Shot | null>(null);
   const [retain, setRetain] = useState(true);
   const runId = useRef(0);
 
-  function lookup(e: React.FormEvent) {
+  async function lookup(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = url.trim();
     if (!isSafeHttpUrl(trimmed)) return setUrlError("Enter a valid public http(s) link, like https://retailer.com/product");
@@ -86,7 +99,52 @@ export function NewProductClient({ known, aiVision = false, aiParse = false }: {
     } else {
       let host = "";
       try { host = new URL(trimmed).hostname.replace(/^www\./, ""); } catch { /* validated above */ }
-      setUrlStage({ recognised: false, catalogId: null, initial: { ...emptyValues, product_url: trimmed, retailer: host } });
+
+      // Start with the words in the address (no network). If link reading is on, ask the server to read the
+      // page's own public product details; it falls back to the address words and says why if it can't.
+      let attrs: Partial<Record<keyof typeof ATTRIBUTE_LABELS, string | null>> = extractAttributes(wordsFromUrl(trimmed) ?? "");
+      let page: { name?: string | null; retailer?: string | null; description?: string | null; image_url?: string | null; price?: number | null } | null = null;
+      let note: string | null = null;
+      if (linkReader) {
+        setUrlBusy(true);
+        setUrlStage(null);
+        try {
+          const res = await fetch("/api/read-link", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: trimmed }),
+          });
+          const json = await res.json().catch(() => null);
+          if (res.ok && json?.source === "page") {
+            page = json;
+            attrs = json.attributes ?? attrs;
+          } else if (res.ok) {
+            attrs = json?.attributes ?? attrs;
+            note = json?.note ?? null;
+          }
+        } catch {
+          /* offline or server error: keep the address words */
+        } finally {
+          setUrlBusy(false);
+        }
+      }
+      const fields = attrFields(attrs);
+      const filled = [
+        ...(page?.name ? ["Name"] : []),
+        ...(Object.keys(fields) as (keyof typeof fields)[]).filter((k) => fields[k]).map((k) => ATTRIBUTE_LABELS[k]),
+        ...(page?.price ? ["Price"] : []),
+      ];
+      setUrlStage({
+        recognised: false, catalogId: null, read: page ? "page" : "address", note, filled,
+        initial: {
+          ...emptyValues, ...fields, product_url: trimmed,
+          retailer: page?.retailer ?? host,
+          product_name: page?.name ?? "",
+          description: page?.description ?? "",
+          image_url: page?.image_url ?? "",
+          price: page?.price ? String(page.price) : "",
+        },
+      });
     }
   }
 
@@ -266,12 +324,14 @@ export function NewProductClient({ known, aiVision = false, aiParse = false }: {
             <label className="label" htmlFor="url">Product URL</label>
             <div className="flex flex-col gap-2 sm:flex-row">
               <input id="url" className="input" placeholder="https://…" value={url} onChange={(e) => { setUrl(e.target.value); setUrlStage(null); }} />
-              <button className="btn-primary shrink-0">Continue</button>
+              <button className="btn-primary shrink-0" disabled={urlBusy}>{urlBusy ? "Reading page…" : "Continue"}</button>
             </div>
             {urlError && <p role="alert" className="text-sm text-red-700">{urlError}</p>}
           </form>
           <p className="text-xs text-ink/75">
-            We don&apos;t scrape retailer pages. Sample catalog links are recognised automatically; for any other link we keep the URL and you fill in the details.
+            {linkReader
+              ? "Sample catalog links are recognised automatically. For any other link our server fetches that one public page and reads the product details it states (name, description, product data). We never log in, store the page, or work around blocks; if a site blocks us we use the words in the address and you fill in the rest."
+              : "Sample catalog links are recognised automatically. For any other link we keep the URL, read the words in its address, and you fill in the rest (the page itself isn't opened)."}
           </p>
           <div className="flex flex-wrap gap-2 text-xs">
             <span className="text-ink/65">Try a sample:</span>
@@ -287,11 +347,18 @@ export function NewProductClient({ known, aiVision = false, aiParse = false }: {
                 extra={urlStage.catalogId ? { catalog_product_id: urlStage.catalogId } : undefined}
                 submitLabel="Save to wishlist"
                 notice={
-                  <p className={`rounded-lg px-3 py-2 text-sm ${urlStage.recognised ? "bg-green-50 text-green-900" : "bg-amber-50 text-amber-900"}`}>
-                    {urlStage.recognised
-                      ? "Recognised a sample product, so we filled in what we know. Please check it."
-                      : "We couldn't read details from this link, and that's fine. Your URL is saved; add the name and attributes below."}
-                  </p>
+                  <div className={`space-y-1 rounded-lg px-3 py-2 text-sm ${urlStage.recognised ? "bg-green-50 text-green-900" : "bg-amber-50 text-amber-900"}`} role="status">
+                    <p>
+                      {urlStage.recognised
+                        ? "Recognised a sample product, so we filled in what we know. Please check it."
+                        : urlStage.read === "page"
+                          ? `Read from the product page: ${urlStage.filled?.join(", ") || "nothing specific"}. Pages can be wrong or incomplete, so please check every field. Anything the page didn't state is left as Unknown.`
+                          : urlStage.filled?.length
+                            ? `Pre-filled from the words in the link's address: ${urlStage.filled.join(", ")}. Please check every field and add the rest.`
+                            : "We couldn't read details from this link, and that's fine. Your URL is saved; add the name and attributes below."}
+                    </p>
+                    {urlStage.note && <p className="text-xs">{urlStage.note}</p>}
+                  </div>
                 }
               />
             </div>
