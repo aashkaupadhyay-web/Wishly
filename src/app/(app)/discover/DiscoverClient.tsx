@@ -18,7 +18,8 @@ interface Response {
   notice: string | null;
   recommendations: Rec[];
   liveRecommendations: Rec[];
-  liveStats: { fetched: number; passed: number; hasMustHaves: boolean };
+  liveUnconfirmed?: Rec[];
+  liveStats: { fetched: number; passed: number; unconfirmed?: number; hasMustHaves: boolean };
 }
 
 /** Details that live Google Shopping titles rarely state. */
@@ -344,7 +345,7 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
               {includeLive && data.live.count > 0 && data.liveStats.hasMustHaves && (
                 <p className="text-sm text-ink/80" role="status">
                   {data.liveStats.passed === 0
-                    ? `None of the ${data.liveStats.fetched} live results met your must-have requirements (live listings often don't state attributes like material or closure). Try changing a must-have to Prefer.`
+                    ? `None of the ${data.liveStats.fetched} live results met your must-have requirements (live listings often don't state attributes like material or closure).${(data.liveStats.unconfirmed ?? 0) > 0 ? " Listings that only lack a stated detail are shown below as unconfirmed." : ""} Or change a must-have to Prefer.`
                     : `${data.liveStats.passed} of ${data.liveStats.fetched} live results met your requirements.`}
                 </p>
               )}
@@ -352,11 +353,18 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
               {[
                 { title: data.liveRecommendations.length ? "Top matches overall" : null, list: data.recommendations },
                 { title: "From Google Shopping", list: data.liveRecommendations },
+                {
+                  title: "Google Shopping: couldn't confirm every must-have",
+                  note: "These listings don't state every detail you require, so they are NOT confirmed matches. None contradict a must-have we could read. Open the listing to check before you rely on one.",
+                  unconfirmed: true,
+                  list: data.liveUnconfirmed ?? [],
+                },
               ]
                 .filter((sec) => sec.list.length > 0)
                 .map((sec) => (
               <div key={sec.title ?? "main"} className="space-y-3">
                 {sec.title && <h2 className="font-display text-xl">{sec.title}</h2>}
+                {sec.note && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note">{sec.note}</p>}
               <div className="grid gap-4 md:grid-cols-3">
                 {sec.list.map((rec, idx) => {
                   const key = rec.product.id ?? rec.product.name;
@@ -381,7 +389,11 @@ export function DiscoverClient({ items, initialId, liveAvailable, aiParse }: { i
                           </p>
                         </div>
                         <div>
-                          {rec.score === null ? (
+                          {sec.unconfirmed ? (
+                            <p className="text-sm font-semibold text-amber-900">
+                              Not confirmed: {[...rec.cells.filter((c) => c.mode === "must" && c.status === "unknown").map((c) => ATTRIBUTE_LABELS[c.attribute]), ...(rec.budget?.mode === "must" && rec.budget.status === "unknown" ? ["Price"] : [])].join(", ")}
+                            </p>
+                          ) : rec.score === null ? (
                             <p className="text-sm font-semibold">Meets all your must-haves</p>
                           ) : (
                             <>

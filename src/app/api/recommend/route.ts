@@ -65,6 +65,8 @@ export async function POST(req: Request) {
   const top = full.recommendations.slice(0, 3);
   // Same ranking, just sliced: the best live matches that didn't make the overall top 3.
   const liveTop = full.recommendations.filter((r) => r.product.source === "serpapi" && !top.includes(r)).slice(0, 3);
+  // Live listings that only failed because they don't STATE a must-have. Shown apart, labeled unconfirmed, never as matches.
+  const liveUnconfirmed = full.unconfirmed.filter((r) => r.product.source === "serpapi").slice(0, 3);
   const livePassed = full.recommendations.filter((r) => r.product.source === "serpapi").length;
   const result = { ...full, recommendations: [...top, ...liveTop] };
 
@@ -106,11 +108,13 @@ export async function POST(req: Request) {
     liveStats: {
       fetched: live.count,
       passed: livePassed,
+      unconfirmed: full.unconfirmed.filter((r) => r.product.source === "serpapi").length,
       hasMustHaves:
         Object.values(preferences).some((p) => p.mode === "must" && Boolean(p.value)) ||
         Boolean(budget && budget.mode === "must" && budget.max),
     },
     recommendations: top.map((r, i) => ({ ...r, resultId: resultIds[i] })),
     liveRecommendations: liveTop.map((r, i) => ({ ...r, resultId: resultIds[top.length + i] })),
+    liveUnconfirmed: liveUnconfirmed.map((r) => ({ ...r, resultId: null })),
   });
 }

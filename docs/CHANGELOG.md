@@ -69,3 +69,7 @@ Catalog bags (fully attributed) always outranked live listings, so live results 
 - Live query: when too long, optional words are dropped before must-haves (previously the last words were cut, which could be a must-have size or closure).
 - Result cards: when some preferred details are unconfirmed, the card also shows the match rate on the confirmed details (only when it is higher than the headline score). The headline score is unchanged: unconfirmed still earns nothing.
 - Not done: dropping live results that contradict a preference (the engine already excludes must-have conflicts and scores prefer conflicts lower); real-title labeling needs exported `serpapi_cache` rows.
+
+## 2026-12-09: live results under must-haves
+
+- Live listings that only lack a stated must-have (and contradict nothing) now appear in a separate, clearly labeled "couldn't confirm every must-have" section instead of disappearing. Confirmed matches and the exclusion rules are unchanged; contradictions are still excluded. See `docs/DECISIONS.md`.

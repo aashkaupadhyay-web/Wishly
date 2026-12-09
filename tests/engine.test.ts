@@ -284,3 +284,30 @@ describe("budget (price preference)", () => {
     for (const p of priced) expect(p.price!).toBeGreaterThanOrEqual(25);
   });
 });
+
+describe("unconfirmed tier (must-have the listing doesn't state)", () => {
+  const mustLeatherZip: Preferences = {
+    category: { mode: "ignore", value: null }, color: { mode: "prefer", value: "Black" },
+    material: { mode: "must", value: "Leather" }, style: { mode: "ignore", value: null },
+    silhouette: { mode: "ignore", value: null }, hardware: { mode: "ignore", value: null },
+    closure: { mode: "must", value: "Zipper" }, size: { mode: "ignore", value: null },
+  };
+  const confirmed = mk({ name: "Confirmed", material: "Leather", closure: "Zipper" });
+  const silent = mk({ name: "Silent", material: "Leather", closure: null });
+  const contradicts = mk({ name: "Contradicts", material: "Canvas", closure: null });
+
+  it("keeps listings that merely don't state a must-have apart from confirmed matches", () => {
+    const r = recommend(base, [confirmed, silent, contradicts], mustLeatherZip, 10);
+    expect(r.recommendations.map((x) => x.product.name)).toEqual(["Confirmed"]);
+    expect(r.unconfirmed.map((x) => x.product.name)).toEqual(["Silent"]);
+    expect(r.excluded).toMatchObject({ mustFail: 1, unknownRequired: 1 });
+  });
+
+  it("never lets an unconfirmed listing outrank or join the confirmed list, and a contradiction always excludes", () => {
+    const r = recommend(base, [silent, contradicts], mustLeatherZip, 10);
+    expect(r.recommendations).toHaveLength(0);
+    expect(r.unconfirmed.map((x) => x.product.name)).toEqual(["Silent"]);
+    expect(r.unconfirmed[0].unknown).toContain("closure");
+    expect(r.notice).toMatch(/must-have/);
+  });
+});

@@ -99,6 +99,8 @@ export function budgetStatus(price: number | null | undefined, max: number): Cel
 
 export interface FilterOutcome {
   passed: Product[];
+  /** Fail a must-have ONLY because the listing doesn't state it (no contradiction). Never matches. */
+  unconfirmed: Product[];
   excluded: EngineResult["excluded"];
 }
 
@@ -113,6 +115,7 @@ export function hardFilter(
   const budget = effectiveBudget(rawBudget);
   const excluded = { mustFail: 0, unknownRequired: 0, sameProduct: 0, duplicate: 0 };
   const passed: Product[] = [];
+  const unconfirmedList: Product[] = [];
   const seenUrls = new Set<string>();
   const seenNames = new Set<string>();
 
@@ -128,23 +131,32 @@ export function hardFilter(
       continue;
     }
 
-    let rejected: "unknownRequired" | "mustFail" | null = null;
+    // A confirmed contradiction (mustFail) always wins; a candidate that merely doesn't STATE a
+    // required detail is "unknownRequired" (never a match, but kept aside as "unconfirmed").
+    let failed = false;
+    let unconfirmed = false;
     for (const attr of ATTRIBUTES) {
       const p = prefs[attr];
       if (p.mode !== "must") continue;
-      if (!isKnown(c[attr])) {
-        rejected = "unknownRequired";
-        break;
-      }
-      if (!valuesMatch(attr, p.value, c[attr])) rejected = "mustFail";
+      if (!isKnown(c[attr])) unconfirmed = true;
+      else if (!valuesMatch(attr, p.value, c[attr])) failed = true;
     }
-    if (!rejected && budget?.mode === "must") {
+    if (budget?.mode === "must") {
       const s = budgetStatus(c.price, budget.max);
-      if (s === "unknown") rejected = "unknownRequired";
-      else if (s === "differ") rejected = "mustFail";
+      if (s === "unknown") unconfirmed = true;
+      else if (s === "differ") failed = true;
     }
-    if (rejected) {
-      excluded[rejected]++;
+    if (failed) {
+      excluded.mustFail++;
+      continue;
+    }
+    if (unconfirmed) {
+      excluded.unknownRequired++;
+      if (!(url && seenUrls.has(url)) && !seenNames.has(key)) {
+        if (url) seenUrls.add(url);
+        seenNames.add(key);
+        unconfirmedList.push(c);
+      }
       continue;
     }
 
@@ -152,7 +164,7 @@ export function hardFilter(
     seenNames.add(key);
     passed.push(c);
   }
-  return { passed, excluded };
+  return { passed, unconfirmed: unconfirmedList, excluded };
 }
 
 /**
@@ -318,9 +330,9 @@ export function recommend(
   rawBudget?: BudgetPreference,
 ): EngineResult {
   const budgetPref = effectiveBudget(rawBudget);
-  const { passed, excluded } = hardFilter(original, candidates, prefs, rawBudget);
+  const { passed, unconfirmed, excluded } = hardFilter(original, candidates, prefs, rawBudget);
 
-  const scored: Recommendation[] = passed.map((product) => {
+  const build = (product: Product): Recommendation => {
     const score = scoreCandidate(product, prefs, rawBudget);
     const cells = compare(original, product, prefs);
     const { coverage, confirmedScore } = coverageOf(product, prefs, rawBudget);
@@ -340,10 +352,9 @@ export function recommend(
       mustSatisfied: cells.filter((c) => c.mustSatisfied).map((c) => c.attribute),
       explanation: explain(cells, score, budgetPref && status ? budgetSentence(price, budgetPref, status) : null),
     };
-  });
+  };
 
-  scored.sort(
-    (a, b) =>
+  const byRank = (a: Recommendation, b: Recommendation) =>
       (b.score ?? -1) - (a.score ?? -1) ||
       b.matched.length - a.matched.length ||
       // Same score: prefer the listing whose stated details match more reliably.
@@ -352,8 +363,9 @@ export function recommend(
       // Google's own relevance order beats alphabetical for live results.
       (a.product.rank ?? 0) - (b.product.rank ?? 0) ||
       a.product.name.localeCompare(b.product.name) ||
-      (a.product.product_url ?? "").localeCompare(b.product.product_url ?? ""),
-  );
+      (a.product.product_url ?? "").localeCompare(b.product.product_url ?? "");
+  const scored = passed.map(build).sort(byRank);
+  const unconfirmedRecs = unconfirmed.map(build).sort(byRank);
 
   const recommendations = scored.slice(0, limit);
   let notice: string | null = null;
@@ -363,5 +375,5 @@ export function recommend(
   } else if (recommendations.length < 3) {
     notice = `Only ${recommendations.length} confirmed ${recommendations.length === 1 ? "match was" : "matches were"} found. We show what is available rather than guessing.`;
   }
-  return { recommendations, considered: candidates.length, excluded, notice };
+  return { recommendations, unconfirmed: unconfirmedRecs, considered: candidates.length, excluded, notice };
 }

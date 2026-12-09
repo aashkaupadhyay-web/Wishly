@@ -93,6 +93,8 @@ export interface Recommendation {
 
 export interface EngineResult {
   recommendations: Recommendation[];
+  /** Failed a must-have only because the listing doesn't state it. Never confirmed matches; shown separately. */
+  unconfirmed: Recommendation[];
   considered: number;
   excluded: { mustFail: number; unknownRequired: number; sameProduct: number; duplicate: number };
   notice: string | null;
